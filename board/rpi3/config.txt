@@ -27,7 +27,7 @@ gpu_mem=76
 dtparam=watchdog=on
 dtparam=audio=on
 
-# Bluetooth off; PL011 UART goes to GPIO 14/15 for a debug serial console
-# (kernel messages only, there is no login on it)
-dtoverlay=disable-bt
+# Keep PL011 available for the serial console; move the Pi 3 Bluetooth UART
+# to the mini UART. The kernel HCI UART driver binds the BCM controller.
+dtoverlay=miniuart-bt
 enable_uart=1
