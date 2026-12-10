@@ -1,7 +1,7 @@
 [Unit]
 Description=ParlanteOS Bluetooth audio playback to analog output
-Requires=parlante-bluealsa.service
-After=parlante-bluealsa.service
+Requires=parlante-bluealsa.service parlante-audio-state.service
+After=parlante-bluealsa.service parlante-audio-state.service
 
 [Service]
 Type=simple

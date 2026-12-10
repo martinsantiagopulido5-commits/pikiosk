@@ -2,7 +2,7 @@
 //!
 //!   kiosk-ui                         fullscreen on the display (DRM/KMS, Linux)
 //!   kiosk-ui --window                in a desktop window (build with --features desktop)
-//!   kiosk-ui --screenshot out.png [--size 1280x720] [--page home|apps|display|network|bluetooth|touch|system|all]
+//!   kiosk-ui --screenshot out.png [--size 1280x720] [--page home|apps|display|network|bluetooth|touch|system|audio|all]
 //!
 //! Environment: KIOSK_DATA (settings + wallpaper.jpg), KIOSK_WALLPAPER,
 //! KIOSK_THEME, KIOSK_SCALE, KIOSK_FPS (default 30), KIOSK_MODE (e.g. 1280x720).
@@ -10,6 +10,7 @@
 mod app;
 mod backlight;
 mod bluetooth;
+mod audio;
 mod catalog;
 mod keyboard;
 mod store;
@@ -25,7 +26,7 @@ mod desktop;
 use app::KioskApp;
 
 /// What `--page` can show: (page, Settings section, name).
-const SHOTS: [(usize, usize, &str); 7] = [
+const SHOTS: [(usize, usize, &str); 8] = [
     (0, 0, "home"),
     (app::APPS_PAGE, 0, "apps"),
     (app::SETTINGS_PAGE, app::DISPLAY_SECTION, "display"),
@@ -33,6 +34,7 @@ const SHOTS: [(usize, usize, &str); 7] = [
     (app::SETTINGS_PAGE, app::BLUETOOTH_SECTION, "bluetooth"),
     (app::SETTINGS_PAGE, app::TOUCH_SECTION, "touch"),
     (app::SETTINGS_PAGE, app::SYSTEM_SECTION, "system"),
+    (app::SETTINGS_PAGE, app::AUDIO_SECTION, "audio"),
 ];
 
 fn usage() -> ! {

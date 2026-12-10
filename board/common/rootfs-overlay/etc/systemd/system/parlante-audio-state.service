@@ -1,0 +1,13 @@
+[Unit]
+Description=Restore the saved ParlanteOS audio output route
+RequiresMountsFor=/data
+After=data.mount sound.target
+Before=parlante-bluealsa-aplay.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/kiosk/parlante-audio apply
+
+[Install]
+WantedBy=multi-user.target

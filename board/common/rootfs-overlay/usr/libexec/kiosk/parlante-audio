@@ -1,0 +1,48 @@
+#!/bin/sh
+# Select the Raspberry Pi analogue (AUX) or HDMI audio route through ALSA.
+set -eu
+
+CONF="${KIOSK_DATA:-/data/app}/audio-output.conf"
+AMIXER=/usr/bin/amixer
+
+apply_output() {
+    output="$1"
+    case "$output" in
+        aux) value=1 ;;
+        hdmi) value=2 ;;
+        *) echo "Invalid audio output: $output" >&2; return 2 ;;
+    esac
+    "$AMIXER" -c 0 cset numid=3 "$value" >/dev/null
+}
+
+case "${1:-}" in
+    status)
+        output=aux
+        if [ -r "$CONF" ]; then
+            saved=$(cat "$CONF")
+            case "$saved" in aux|hdmi) output=$saved ;; esac
+        fi
+        printf 'Output: %s\n' "$output"
+        ;;
+    set)
+        [ "$#" -eq 2 ] || { echo "Usage: parlante-audio set aux|hdmi" >&2; exit 2; }
+        apply_output "$2"
+        mkdir -p "$(dirname "$CONF")"
+        tmp="$CONF.tmp"
+        printf '%s\n' "$2" > "$tmp"
+        mv "$tmp" "$CONF"
+        printf 'Output: %s\n' "$2"
+        ;;
+    apply)
+        output=aux
+        if [ -r "$CONF" ]; then
+            saved=$(cat "$CONF")
+            case "$saved" in aux|hdmi) output=$saved ;; esac
+        fi
+        apply_output "$output"
+        ;;
+    *)
+        echo "Usage: parlante-audio {status|set aux|set hdmi|apply}" >&2
+        exit 2
+        ;;
+esac

@@ -8,4 +8,4 @@ Before=kioskd.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/bin/mkdir -p /data/store/apps /data/store/data
+ExecStart=/bin/sh -c 'mkdir -p /data/store/apps /data/store/data /data/ai/models /data/ai/config /data/ai/cache /data/ai/data && chown -R root:kiosk /data/ai && chmod -R 2770 /data/ai'

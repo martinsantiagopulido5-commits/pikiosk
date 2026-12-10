@@ -10,6 +10,7 @@ use kiosk_kit::Lay;
 use kiosk_kit::glass::{BackdropParams, Glass, GlassSystem, Optics, Theme};
 use crate::backlight::Backlight;
 use crate::bluetooth::State as BluetoothState;
+use crate::audio::State as AudioState;
 use kiosk_kit::calibrate::{Calibration, Matrix, Outcome, TouchRequest};
 use crate::store::Store;
 use crate::sysinfo::{self, Monitor};
@@ -97,12 +98,13 @@ pub const SETTINGS_PAGE: usize = 2;
 const PAGES: [(Icon, &str); 3] = [(Icon::Home, "Home"), (Icon::Apps, "Apps"), (Icon::Gear, "Settings")];
 
 /// The sections of the Settings page, in the order of the segmented control at its top.
-pub const SECTIONS: [&str; 5] = ["Display", "Network", "Bluetooth", "Touch", "System"];
+pub const SECTIONS: [&str; 6] = ["Display", "Network", "Bluetooth", "Touch", "System", "Audio"];
 pub const DISPLAY_SECTION: usize = 0;
 pub const NETWORK_SECTION: usize = 1;
 pub const BLUETOOTH_SECTION: usize = 2;
 pub const TOUCH_SECTION: usize = 3;
 pub const SYSTEM_SECTION: usize = 4;
+pub const AUDIO_SECTION: usize = 5;
 
 pub struct KioskApp {
     pub glass: GlassSystem,
@@ -127,6 +129,7 @@ pub struct KioskApp {
     pub touch_request: Option<TouchRequest>,
     pub store: Store,
     bluetooth: BluetoothState,
+    audio: AudioState,
     /// the page of the previous frame, to refresh the Apps page when it opens
     shown_page: usize,
     /// whether the Network section was open last frame, to ask kioskd for its state when it opens
@@ -188,6 +191,7 @@ impl KioskApp {
             touch_request: None,
             store: Store::new(),
             bluetooth: BluetoothState::default(),
+            audio: AudioState::default(),
             shown_page: usize::MAX,
             shown_net: false,
             fade: None,
@@ -633,7 +637,8 @@ impl KioskApp {
             NETWORK_SECTION => self.network(ui, l, sc, area, top, ch, time, info),
             BLUETOOTH_SECTION => self.bluetooth(ui, l, sc, area, top, ch, time),
             TOUCH_SECTION => self.touch(ui, l, sc, area, top, ch, time),
-            _ => self.system(ui, l, sc, area, top, ch),
+            SYSTEM_SECTION => self.system(ui, l, sc, area, top, ch),
+            _ => self.audio(ui, l, sc, area, top, ch, time),
         }
     }
 
@@ -710,6 +715,41 @@ impl KioskApp {
             }
             y += row_h;
         }
+    }
+
+
+    /// Selects the physical audio output used by Bluetooth and local playback.
+    fn audio(&mut self, ui: &mut Ui, l: &Lay, sc: Sc, area: Rect, top: f32, ch: f32, time: f64) {
+        self.audio.refresh(time, sc.enabled);
+        let p = ui.painter().clone();
+        let card = Self::single_card(l, area, top, ch);
+        let pad = l.v(30.0, 20.0);
+        let x = card.left() + pad;
+        let xr = card.right() - pad;
+        sc.glass(&p, card, Glass::panel(l.v(34.0, 26.0)));
+        text(&p, pos2(x, card.top() + l.v(44.0, 30.0)), Align2::LEFT_CENTER, "Audio output", l.v(30.0, 22.0), sc.white(1.0));
+        let current = match self.audio.output.as_str() {
+            "hdmi" => "HDMI",
+            "aux" => "AUX (3.5 mm)",
+            _ => "Unknown",
+        };
+        text(&p, pos2(x, card.top() + l.v(92.0, 68.0)), Align2::LEFT_CENTER, &format!("Current output: {current}"), l.v(19.0, 15.0), sc.white(0.9));
+        if !self.audio.notice.is_empty() {
+            text(&p, pos2(x, card.top() + l.v(122.0, 88.0)), Align2::LEFT_CENTER, &self.audio.notice, l.v(14.0, 11.0), sc.white(0.65));
+        }
+        let gap = l.v(14.0, 10.0);
+        let bw = (xr - x - gap) * 0.5;
+        let bh = l.v(52.0, 42.0);
+        let by = card.top() + l.v(166.0, 124.0);
+        let aux = Rect::from_min_size(pos2(x, by), vec2(bw, bh));
+        let hdmi = Rect::from_min_size(pos2(x + bw + gap, by), vec2(bw, bh));
+        if w::button(ui, Sc { enabled: sc.enabled && self.audio.output != "aux", ..sc }, aux, Id::unique("audio-aux"), "AUX", None).clicked() {
+            self.audio.command("aux");
+        }
+        if w::button(ui, Sc { enabled: sc.enabled && self.audio.output != "hdmi", ..sc }, hdmi, Id::unique("audio-hdmi"), "HDMI", Some(ACCENT)).clicked() {
+            self.audio.command("hdmi");
+        }
+        text(&p, pos2(x, card.bottom() - pad), Align2::LEFT_CENTER, "Changes the system audio route, including Bluetooth playback.", l.v(14.0, 11.0), sc.white(0.55));
     }
 
     /// The Touch section: calibration of the touchscreen.
