@@ -19,7 +19,10 @@ paired_count() {
 case "${1:-}" in
     status)
         "$BTCTL" show
+        echo "--PAIRED--"
         "$BTCTL" devices Paired
+        echo "--CONNECTED--"
+        "$BTCTL" devices Connected
         ;;
     on)
         "$BTCTL" power on
