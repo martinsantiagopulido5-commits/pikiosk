@@ -40,7 +40,6 @@ case "${1:-}" in
         fi
         "$BTCTL" power on
         "$BTCTL" discoverable-timeout 120
-        "$BTCTL" pairable-timeout 120
         "$BTCTL" pairable on
         "$BTCTL" discoverable on
         ;;
