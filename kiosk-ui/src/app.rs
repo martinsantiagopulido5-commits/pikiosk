@@ -671,13 +671,16 @@ impl KioskApp {
         let by = card.top() + l.v(132.0, 98.0);
         let power = Rect::from_min_size(pos2(x, by), vec2(bw, bh));
         let pair = Rect::from_min_size(pos2(x + bw + gap, by), vec2(bw, bh));
-        if w::button(ui, sc, power, Id::unique("bt-power"), if self.bluetooth.powered { "Turn off" } else { "Turn on" }, None).clicked() {
-            self.bluetooth.command(if self.bluetooth.powered { &["off"] } else { &["on"] });
+        let power_label = if self.bluetooth.powered { "Turn off" } else { "Turn on" };
+        let power_cmd = if self.bluetooth.powered { "off" } else { "on" };
+        if w::button(ui, sc, power, Id::unique("bt-power"), power_label, None).clicked() {
+            self.bluetooth.command(&[power_cmd]);
         }
         let can_pair = self.bluetooth.powered && (self.bluetooth.devices.len() < 2 || self.bluetooth.discoverable);
         let pair_label = if self.bluetooth.discoverable { "Stop pairing" } else if self.bluetooth.devices.len() >= 2 { "Limit reached" } else { "Pair new device" };
+        let pair_cmd = if self.bluetooth.discoverable { "stop-pairing" } else { "pair" };
         if w::button(ui, Sc { enabled: sc.enabled && can_pair, ..sc }, pair, Id::unique("bt-pair"), pair_label, Some(ACCENT)).clicked() {
-            self.bluetooth.command(if self.bluetooth.discoverable { &["stop-pairing"] } else { &["pair"] });
+            self.bluetooth.command(&[pair_cmd]);
         }
 
         let devices = self.bluetooth.devices.clone();
@@ -697,8 +700,10 @@ impl KioskApp {
             let action = Rect::from_min_size(pos2(xr - bw * 2.0 - small_gap, y - bh * 0.5), vec2(bw, bh));
             let forget = Rect::from_min_size(pos2(xr - bw, y - bh * 0.5), vec2(bw, bh));
             let mac = d.address.clone();
-            if w::button(ui, Sc { enabled: sc.enabled && self.bluetooth.powered, ..sc }, action, Id::new(("bt-device", i)), if d.connected { "Disconnect" } else { "Connect" }, None).clicked() {
-                self.bluetooth.command(if d.connected { &["disconnect", &mac] } else { &["connect", &mac] });
+            let action_label = if d.connected { "Disconnect" } else { "Connect" };
+            let action_cmd = if d.connected { "disconnect" } else { "connect" };
+            if w::button(ui, Sc { enabled: sc.enabled && self.bluetooth.powered, ..sc }, action, Id::new(("bt-device", i)), action_label, None).clicked() {
+                self.bluetooth.command(&[action_cmd, mac.as_str()]);
             }
             if w::button(ui, sc, forget, Id::new(("bt-forget", i)), "Forget", None).clicked() {
                 self.bluetooth.command(&["forget", &mac]);
