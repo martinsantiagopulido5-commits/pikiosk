@@ -58,6 +58,10 @@ jobs:
               cp /work/output/images/sdcard.img /out/ParlanteOS-rpi3.img
             '
 
+      - name: Fix image ownership for compression
+        run: |
+          sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/pikiosk-out"
+
       - name: Compress image and calculate SHA-256
         run: |
           xz -T0 -9 -f "$RUNNER_TEMP/pikiosk-out/ParlanteOS-rpi3.img"
