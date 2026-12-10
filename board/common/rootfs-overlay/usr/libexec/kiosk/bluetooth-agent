@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+
+FIFO=/run/parlante-bluetooth/agent.fifo
+rm -f "$FIFO"
+mkfifo "$FIFO"
+# Keep the FIFO open for writing while bluetoothctl reads commands.
+exec 3<>"$FIFO"
+/usr/bin/bluetoothctl <"$FIFO" &
+BT_PID=$!
+cleanup() {
+    kill "$BT_PID" 2>/dev/null || true
+    wait "$BT_PID" 2>/dev/null || true
+    rm -f "$FIFO"
+}
+trap cleanup EXIT INT TERM
+
+sleep 1
+printf '%s\n' 'agent NoInputNoOutput' 'default-agent' >&3
+wait "$BT_PID"
