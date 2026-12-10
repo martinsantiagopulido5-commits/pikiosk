@@ -1,0 +1,13 @@
+[Unit]
+Description=Prepare persistent Bluetooth pairing database
+RequiresMountsFor=/data
+After=data.mount
+Before=bluetooth.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'mkdir -p /data/bluetooth /var/lib; if [ -d /var/lib/bluetooth ] && [ ! -L /var/lib/bluetooth ]; then cp -a /var/lib/bluetooth/. /data/bluetooth/; rm -rf /var/lib/bluetooth; fi; ln -sfn /data/bluetooth /var/lib/bluetooth; chmod 0700 /data/bluetooth'
+
+[Install]
+WantedBy=multi-user.target
