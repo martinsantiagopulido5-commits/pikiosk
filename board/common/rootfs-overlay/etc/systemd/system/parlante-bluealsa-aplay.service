@@ -1,0 +1,17 @@
+[Unit]
+Description=ParlanteOS Bluetooth audio playback to analog output
+Requires=parlante-bluealsa.service
+After=parlante-bluealsa.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/bluealsa-aplay --single-audio --pcm=hw:CARD=Headphones,DEV=0
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
