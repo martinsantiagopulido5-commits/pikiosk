@@ -74,6 +74,12 @@ enable_unit kiosk.service multi-user.target
 enable_unit kioskd.service multi-user.target
 enable_unit dropbear.service multi-user.target
 enable_unit kiosk-wifi.service multi-user.target
+# Bluetooth audio: BlueZ controller, headless pairing agent and A2DP playback.
+chmod 0755 "$T/usr/libexec/kiosk/bluetooth-agent" "$T/usr/libexec/kiosk/parlante-bt"
+enable_unit bluetooth.service multi-user.target
+enable_unit parlante-bluetooth-agent.service multi-user.target
+enable_unit parlante-bluealsa.service multi-user.target
+enable_unit parlante-bluealsa-aplay.service multi-user.target
 enable_unit systemd-networkd.service multi-user.target
 enable_unit systemd-resolved.service multi-user.target
 enable_unit systemd-timesyncd.service sysinit.target
