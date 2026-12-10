@@ -76,9 +76,9 @@ mod tests {
         click(&mut off, &mut app, &mut t, tab(2.0), tab(2.0));
         assert_eq!(app.page, crate::app::SETTINGS_PAGE, "tab bar should switch to Settings");
 
-        // the sections: a segmented control, 1000 wide at x 140, four segments, 106 down
-        let section = |i: f32| pos2(140.0 + 250.0 * (i + 0.5), 106.0);
-        click(&mut off, &mut app, &mut t, section(3.0), section(3.0));
+        // the sections: a segmented control, 1000 wide at x 140, one segment per Settings section, 106 down
+        let section = |i: f32| pos2(140.0 + (1000.0 / crate::app::SECTIONS.len() as f32) * (i + 0.5), 106.0);
+        click(&mut off, &mut app, &mut t, section(4.0), section(4.0));
         assert_eq!(app.section, crate::app::SYSTEM_SECTION);
 
         // "Show frame rate" toggle, first row of the System card
