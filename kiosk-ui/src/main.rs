@@ -37,7 +37,7 @@ const SHOTS: [(usize, usize, &str); 7] = [
 
 fn usage() -> ! {
     eprintln!(
-        "usage: kiosk-ui [--window] [--screenshot FILE.png [--size WxH] [--page home|apps|display|network|touch|system|all]]"
+        "usage: kiosk-ui [--window] [--screenshot FILE.png [--size WxH] [--page home|apps|display|network|bluetooth|touch|system|all]]"
     );
     std::process::exit(2);
 }
