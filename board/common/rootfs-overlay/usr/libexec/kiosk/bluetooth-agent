@@ -8,9 +8,27 @@ mkfifo "$FIFO"
 exec 3<>"$FIFO"
 /usr/bin/bluetoothctl <"$FIFO" &
 BT_PID=$!
+# Once two phones are bonded, close the pairing window immediately. The
+# monitor also prevents a third device joining during the 120-second window.
+(
+    exec 3>&-
+    LIMITED=0
+    while sleep 1; do
+        COUNT=$(/usr/bin/bluetoothctl devices Paired 2>/dev/null | grep -c '^Device ' || true)
+        if [ "$COUNT" -ge 2 ] && [ "$LIMITED" -eq 0 ]; then
+            /usr/bin/bluetoothctl discoverable off >/dev/null 2>&1 || true
+            /usr/bin/bluetoothctl pairable off >/dev/null 2>&1 || true
+            LIMITED=1
+        elif [ "$COUNT" -lt 2 ]; then
+            LIMITED=0
+        fi
+    done
+) &
+MON_PID=$!
 cleanup() {
-    kill "$BT_PID" 2>/dev/null || true
+    kill "$BT_PID" "$MON_PID" 2>/dev/null || true
     wait "$BT_PID" 2>/dev/null || true
+    wait "$MON_PID" 2>/dev/null || true
     rm -f "$FIFO"
 }
 trap cleanup EXIT INT TERM
