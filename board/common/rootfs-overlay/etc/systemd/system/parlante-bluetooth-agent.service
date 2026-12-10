@@ -1,0 +1,16 @@
+[Unit]
+Description=ParlanteOS headless Bluetooth pairing agent
+Requires=bluetooth.service
+After=bluetooth.service
+
+[Service]
+Type=simple
+ExecStart=/usr/libexec/kiosk/bluetooth-agent
+Restart=on-failure
+RestartSec=2
+RuntimeDirectory=parlante-bluetooth
+RuntimeDirectoryMode=0755
+KillMode=control-group
+
+[Install]
+WantedBy=multi-user.target
