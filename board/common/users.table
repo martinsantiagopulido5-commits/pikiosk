@@ -1,3 +1,4 @@
 # Unprivileged system account the kiosk app runs as. Locked password,
 # no shell: it can never be logged into.
-kiosk -1 kiosk -1 ! /data/app /bin/false video,render,input,audio Kiosk application
+bluetooth -1 bluetooth -1 ! /var/empty /bin/false - Bluetooth service account
+kiosk -1 kiosk -1 ! /data/app /bin/false video,render,input,audio,bluetooth Kiosk application
