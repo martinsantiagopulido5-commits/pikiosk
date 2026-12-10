@@ -16,5 +16,5 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 sleep 1
-printf '%s\n' 'agent NoInputNoOutput' 'default-agent' >&3
+printf '%s\n' 'agent auto:NoInputNoOutput' 'default-agent' 'pairable off' >&3
 wait "$BT_PID"
