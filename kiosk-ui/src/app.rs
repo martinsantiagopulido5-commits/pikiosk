@@ -706,7 +706,7 @@ impl KioskApp {
                 self.bluetooth.command(&[action_cmd, mac.as_str()]);
             }
             if w::button(ui, sc, forget, Id::new(("bt-forget", i)), "Forget", None).clicked() {
-                self.bluetooth.command(&["forget", &mac]);
+                self.bluetooth.command(&["forget", mac.as_str()]);
             }
             y += row_h;
         }
