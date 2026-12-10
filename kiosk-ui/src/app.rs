@@ -9,6 +9,7 @@ use egui::{Align2, Color32, CornerRadius, Id, Key, LayerId, Order, Pos2, Rect, S
 use kiosk_kit::Lay;
 use kiosk_kit::glass::{BackdropParams, Glass, GlassSystem, Optics, Theme};
 use crate::backlight::Backlight;
+use crate::bluetooth::State as BluetoothState;
 use kiosk_kit::calibrate::{Calibration, Matrix, Outcome, TouchRequest};
 use crate::store::Store;
 use crate::sysinfo::{self, Monitor};
@@ -96,11 +97,12 @@ pub const SETTINGS_PAGE: usize = 2;
 const PAGES: [(Icon, &str); 3] = [(Icon::Home, "Home"), (Icon::Apps, "Apps"), (Icon::Gear, "Settings")];
 
 /// The sections of the Settings page, in the order of the segmented control at its top.
-pub const SECTIONS: [&str; 4] = ["Display", "Network", "Touch", "System"];
+pub const SECTIONS: [&str; 5] = ["Display", "Network", "Bluetooth", "Touch", "System"];
 pub const DISPLAY_SECTION: usize = 0;
 pub const NETWORK_SECTION: usize = 1;
-pub const TOUCH_SECTION: usize = 2;
-pub const SYSTEM_SECTION: usize = 3;
+pub const BLUETOOTH_SECTION: usize = 2;
+pub const TOUCH_SECTION: usize = 3;
+pub const SYSTEM_SECTION: usize = 4;
 
 pub struct KioskApp {
     pub glass: GlassSystem,
@@ -124,6 +126,7 @@ pub struct KioskApp {
     /// a touchscreen matrix change for the input backend to apply
     pub touch_request: Option<TouchRequest>,
     pub store: Store,
+    bluetooth: BluetoothState,
     /// the page of the previous frame, to refresh the Apps page when it opens
     shown_page: usize,
     /// whether the Network section was open last frame, to ask kioskd for its state when it opens
@@ -184,6 +187,7 @@ impl KioskApp {
             calib: None,
             touch_request: None,
             store: Store::new(),
+            bluetooth: BluetoothState::default(),
             shown_page: usize::MAX,
             shown_net: false,
             fade: None,
@@ -627,6 +631,7 @@ impl KioskApp {
         match self.section {
             DISPLAY_SECTION => self.display(ui, l, sc, area, top, ch),
             NETWORK_SECTION => self.network(ui, l, sc, area, top, ch, time, info),
+            BLUETOOTH_SECTION => self.bluetooth(ui, l, sc, area, top, ch, time),
             TOUCH_SECTION => self.touch(ui, l, sc, area, top, ch, time),
             _ => self.system(ui, l, sc, area, top, ch),
         }
@@ -636,6 +641,70 @@ impl KioskApp {
     fn single_card(l: &Lay, area: Rect, top: f32, ch: f32) -> Rect {
         let cw = (area.width() - l.v(144.0, 44.0)).min(l.v(620.0, 520.0));
         Rect::from_min_size(pos2(area.center().x - cw * 0.5, top), vec2(cw, ch))
+    }
+
+    /// Bluetooth audio input, pairing and saved-device controls.
+    fn bluetooth(&mut self, ui: &mut Ui, l: &Lay, sc: Sc, area: Rect, top: f32, ch: f32, time: f64) {
+        self.bluetooth.refresh(time, sc.enabled);
+        let p = ui.painter().clone();
+        let card = Self::single_card(l, area, top, ch);
+        let pad = l.v(26.0, 18.0);
+        let x = card.left() + pad;
+        let xr = card.right() - pad;
+        sc.glass(&p, card, Glass::panel(l.v(34.0, 26.0)));
+        text(&p, pos2(x, card.top() + l.v(38.0, 28.0)), Align2::LEFT_CENTER, "Bluetooth audio", l.v(28.0, 21.0), sc.white(1.0));
+
+        let status = format!(
+            "Adapter: {}     Pairing: {}     Devices: {}/2",
+            if self.bluetooth.powered { "On" } else { "Off" },
+            if self.bluetooth.discoverable { "Open" } else { "Closed" },
+            self.bluetooth.devices.len()
+        );
+        text(&p, pos2(x, card.top() + l.v(76.0, 56.0)), Align2::LEFT_CENTER, &status, l.v(17.0, 13.0), sc.white(0.8));
+        if !self.bluetooth.notice.is_empty() {
+            text(&p, pos2(x, card.top() + l.v(99.0, 72.0)), Align2::LEFT_CENTER, &self.bluetooth.notice, l.v(14.0, 11.0), sc.white(0.65));
+        }
+
+        let gap = l.v(12.0, 8.0);
+        let bh = l.v(44.0, 36.0);
+        let bw = (xr - x - gap) * 0.5;
+        let by = card.top() + l.v(132.0, 98.0);
+        let power = Rect::from_min_size(pos2(x, by), vec2(bw, bh));
+        let pair = Rect::from_min_size(pos2(x + bw + gap, by), vec2(bw, bh));
+        if w::button(ui, sc, power, Id::unique("bt-power"), if self.bluetooth.powered { "Turn off" } else { "Turn on" }, None).clicked() {
+            self.bluetooth.command(if self.bluetooth.powered { &["off"] } else { &["on"] });
+        }
+        let can_pair = self.bluetooth.powered && (self.bluetooth.devices.len() < 2 || self.bluetooth.discoverable);
+        let pair_label = if self.bluetooth.discoverable { "Stop pairing" } else if self.bluetooth.devices.len() >= 2 { "Limit reached" } else { "Pair new device" };
+        if w::button(ui, Sc { enabled: sc.enabled && can_pair, ..sc }, pair, Id::unique("bt-pair"), pair_label, Some(ACCENT)).clicked() {
+            self.bluetooth.command(if self.bluetooth.discoverable { &["stop-pairing"] } else { &["pair"] });
+        }
+
+        let devices = self.bluetooth.devices.clone();
+        let row_h = l.v(48.0, 38.0);
+        let mut y = by + bh + l.v(24.0, 16.0);
+        if devices.is_empty() {
+            text(&p, pos2(x, y + row_h * 0.5), Align2::LEFT_CENTER, "No paired phones yet", l.v(17.0, 13.0), sc.white(0.6));
+        }
+        for (i, d) in devices.iter().take(2).enumerate() {
+            if i > 0 {
+                p.line_segment([pos2(x, y - row_h * 0.5), pos2(xr, y - row_h * 0.5)], Stroke::new(1.0, sc.white(0.15)));
+            }
+            text(&p, pos2(x, y - l.v(8.0, 6.0)), Align2::LEFT_CENTER, &d.name, l.v(17.0, 13.0), sc.white(0.95));
+            text(&p, pos2(x, y + l.v(12.0, 9.0)), Align2::LEFT_CENTER, &d.address, l.v(12.0, 10.0), sc.white(0.55));
+            let bw = l.v(100.0, 72.0);
+            let small_gap = l.v(8.0, 5.0);
+            let action = Rect::from_min_size(pos2(xr - bw * 2.0 - small_gap, y - bh * 0.5), vec2(bw, bh));
+            let forget = Rect::from_min_size(pos2(xr - bw, y - bh * 0.5), vec2(bw, bh));
+            let mac = d.address.clone();
+            if w::button(ui, Sc { enabled: sc.enabled && self.bluetooth.powered, ..sc }, action, Id::new(("bt-device", i)), if d.connected { "Disconnect" } else { "Connect" }, None).clicked() {
+                self.bluetooth.command(if d.connected { &["disconnect", &mac] } else { &["connect", &mac] });
+            }
+            if w::button(ui, sc, forget, Id::new(("bt-forget", i)), "Forget", None).clicked() {
+                self.bluetooth.command(&["forget", &mac]);
+            }
+            y += row_h;
+        }
     }
 
     /// The Touch section: calibration of the touchscreen.
