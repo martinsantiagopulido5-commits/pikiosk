@@ -1,0 +1,75 @@
+name: ParlanteOS Pi 3 image
+
+on:
+  push:
+    branches: [parlanteos-bluetooth]
+    paths:
+      - '.github/workflows/build-rpi3-image.yml'
+      - 'board/**'
+      - 'configs/pikiosk_rpi3_defconfig'
+      - 'package/**'
+      - 'kiosk-ui/**'
+      - 'kiosk-kit/**'
+      - 'kioskd/**'
+      - 'kpkg/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'Config.in'
+      - 'external.mk'
+      - 'external.desc'
+      - 'docker/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-rpi3:
+    name: Build and compress Raspberry Pi 3 image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Check out ParlanteOS source
+        uses: actions/checkout@v4
+
+      - name: Build the Buildroot container
+        run: docker build -t pikiosk-builder docker/
+
+      - name: Prepare build directories
+        run: |
+          mkdir -p "$RUNNER_TEMP/pikiosk-work" "$RUNNER_TEMP/pikiosk-ccache" "$RUNNER_TEMP/pikiosk-out"
+          sudo chown -R 1000:1000 "$RUNNER_TEMP/pikiosk-work" "$RUNNER_TEMP/pikiosk-ccache" "$RUNNER_TEMP/pikiosk-out"
+
+      - name: Build Pi 3 SD card image
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/src:ro" \
+            -v "$RUNNER_TEMP/pikiosk-work:/work" \
+            -v "$RUNNER_TEMP/pikiosk-ccache:/home/builder/.buildroot-ccache" \
+            -v "$RUNNER_TEMP/pikiosk-out:/out" \
+            -e BR2_DL_DIR=/work/dl \
+            pikiosk-builder bash -lc '
+              set -euo pipefail
+              git clone --depth 1 --branch 2026.08 https://gitlab.com/buildroot.org/buildroot.git /work/buildroot
+              cd /work/buildroot
+              make BR2_EXTERNAL=/src O=/work/output pikiosk_rpi3_defconfig
+              make O=/work/output
+              test -s /work/output/images/sdcard.img
+              cp /work/output/images/sdcard.img /out/ParlanteOS-rpi3.img
+            '
+
+      - name: Compress image and calculate SHA-256
+        run: |
+          xz -T0 -9 -f "$RUNNER_TEMP/pikiosk-out/ParlanteOS-rpi3.img"
+          sha256sum "$RUNNER_TEMP/pikiosk-out/ParlanteOS-rpi3.img.xz" | tee "$RUNNER_TEMP/pikiosk-out/SHA256SUMS.txt"
+          ls -lh "$RUNNER_TEMP/pikiosk-out/ParlanteOS-rpi3.img.xz"
+
+      - name: Upload flashable image
+        uses: actions/upload-artifact@v4
+        with:
+          name: ParlanteOS-rpi3-Bluetooth
+          path: |
+            ${{ runner.temp }}/pikiosk-out/ParlanteOS-rpi3.img.xz
+            ${{ runner.temp }}/pikiosk-out/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
