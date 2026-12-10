@@ -1,0 +1,63 @@
+#!/bin/sh
+set -eu
+
+BTCTL=/usr/bin/bluetoothctl
+
+usage() {
+    echo "Usage: parlante-bt {status|on|off|pair|stop-pairing|connect MAC|disconnect MAC|forget MAC}" >&2
+    exit 2
+}
+
+valid_mac() {
+    printf '%s' "$1" | grep -Eq '^[[:xdigit:]]{2}(:[[:xdigit:]]{2}){5}$'
+}
+
+paired_count() {
+    "$BTCTL" devices Paired 2>/dev/null | grep -c '^Device ' || true
+}
+
+case "${1:-}" in
+    status)
+        "$BTCTL" show
+        "$BTCTL" devices Paired
+        ;;
+    on)
+        "$BTCTL" power on
+        ;;
+    off)
+        "$BTCTL" discoverable off || true
+        "$BTCTL" pairable off || true
+        "$BTCTL" power off
+        ;;
+    pair)
+        count=$(paired_count)
+        if [ "$count" -ge 2 ]; then
+            echo "PAIR_LIMIT_REACHED: forget one paired device first" >&2
+            exit 3
+        fi
+        "$BTCTL" power on
+        "$BTCTL" discoverable-timeout 120
+        "$BTCTL" pairable-timeout 120
+        "$BTCTL" pairable on
+        "$BTCTL" discoverable on
+        ;;
+    stop-pairing)
+        "$BTCTL" discoverable off
+        "$BTCTL" pairable off
+        ;;
+    connect)
+        [ "$#" -eq 2 ] && valid_mac "$2" || usage
+        "$BTCTL" connect "$2"
+        ;;
+    disconnect)
+        [ "$#" -eq 2 ] && valid_mac "$2" || usage
+        "$BTCTL" disconnect "$2"
+        ;;
+    forget)
+        [ "$#" -eq 2 ] && valid_mac "$2" || usage
+        "$BTCTL" remove "$2"
+        ;;
+    *)
+        usage
+        ;;
+esac
