@@ -5,7 +5,7 @@ name: CI
 
 on:
   push:
-    branches: [master]
+    branches: [master, parlanteos-bluetooth]
   pull_request:
   workflow_dispatch:
 
