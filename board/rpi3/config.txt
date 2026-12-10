@@ -27,7 +27,7 @@ gpu_mem=76
 dtparam=watchdog=on
 dtparam=audio=on
 
-# Keep PL011 available for the serial console; move the Pi 3 Bluetooth UART
-# to the mini UART. The kernel HCI UART driver binds the BCM controller.
+# Keep PL011 on GPIO14/15 available for the Mega UART link; move the Pi 3
+# Bluetooth controller to the mini UART. The kernel HCI UART driver binds it.
 dtoverlay=miniuart-bt
 enable_uart=1
