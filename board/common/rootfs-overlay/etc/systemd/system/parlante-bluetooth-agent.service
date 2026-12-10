@@ -5,7 +5,7 @@ After=bluetooth.service
 
 [Service]
 Type=simple
-ExecStart=/usr/libexec/kiosk/bluetooth-agent
+ExecStart=/bin/sh /usr/libexec/kiosk/bluetooth-agent
 Restart=on-failure
 RestartSec=2
 RuntimeDirectory=parlante-bluetooth
