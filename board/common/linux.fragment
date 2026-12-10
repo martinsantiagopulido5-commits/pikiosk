@@ -14,7 +14,14 @@ CONFIG_DRM=y
 CONFIG_DRM_VC4=y
 # HDMI CEC drags CEC_CORE in as a module, which would force vc4 to =m
 # CONFIG_DRM_VC4_HDMI_CEC is not set
-# DRM_VC4 depends on SND && SND_SOC; if those are modules it is limited to =m
+# audio: onboard 3.5 mm output and Bluetooth A2DP sink
 CONFIG_SOUND=y
 CONFIG_SND=y
 CONFIG_SND_SOC=y
+CONFIG_SND_BCM2835=y
+CONFIG_BT=y
+CONFIG_BT_BREDR=y
+CONFIG_BT_RFCOMM=y
+CONFIG_BT_HCIUART=y
+CONFIG_BT_HCIUART_H4=y
+CONFIG_BT_HCIUART_BCM=y
