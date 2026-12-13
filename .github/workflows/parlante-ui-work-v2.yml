@@ -11,6 +11,7 @@ on:
       - 'LICENSE'
       - 'kiosk-ui/**'
       - 'kiosk-kit/**'
+      - 'deploy/**'
       - '.github/workflows/parlante-ui-work-v2.yml'
 
 permissions:
@@ -70,6 +71,7 @@ jobs:
           set -euo pipefail
           mkdir -p dist/Parlante-UI-Work
           cp -a kiosk-ui kiosk-kit dist/Parlante-UI-Work/
+          cp -a deploy dist/Parlante-UI-Work/
           cp Cargo.lock LICENSE dist/Parlante-UI-Work/
 
           cat > dist/Parlante-UI-Work/Cargo.toml <<'EOF'

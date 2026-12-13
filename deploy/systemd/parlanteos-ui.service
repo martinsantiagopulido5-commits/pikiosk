@@ -1,0 +1,36 @@
+[Unit]
+Description=ParlanteOS fullscreen kiosk UI
+Documentation=https://github.com/martinsantiagopulido5-commits/pikiosk
+Wants=bluetooth.service
+After=systemd-user-sessions.service bluetooth.service
+Conflicts=getty@tty1.service
+Before=getty@tty1.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=parlanteos
+Group=parlanteos
+SupplementaryGroups=video render input audio bluetooth
+WorkingDirectory=/opt/parlanteos
+Environment=KIOSK_HOSTNAME=AURION
+Environment=KIOSK_DATA=/var/lib/parlanteos
+Environment=RUST_LOG=info
+ExecStart=/opt/parlanteos/bin/kiosk-ui
+Restart=always
+RestartSec=2
+TimeoutStopSec=5
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/parlanteos
+
+[Install]
+WantedBy=multi-user.target

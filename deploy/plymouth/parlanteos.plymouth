@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=ParlanteOS
+Description=ParlanteOS startup screen for AURION
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/parlanteos
+ScriptFile=/usr/share/plymouth/themes/parlanteos/parlanteos.script
