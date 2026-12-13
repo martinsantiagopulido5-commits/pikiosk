@@ -91,8 +91,8 @@ jobs:
 
           ## Apartados funcionales acordados
 
-          1. Bluetooth e integración: conexión con ESP32, audio Bluetooth A2DP
-             y canal BLE para datos/control de la aplicación.
+          1. Bluetooth: entrada de audio A2DP usando el Bluetooth integrado de la
+             Raspberry Pi. El ESP32 no forma parte de ParlanteOS.
           2. USB: apartado independiente para explorar y reproducir archivos
              desde memorias USB.
           3. Streaming: apartado propio para fuentes de audio y vídeo.
