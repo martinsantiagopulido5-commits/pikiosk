@@ -1,7 +1,8 @@
 //! The kiosk screen: wallpaper, status bar, three pages and a floating tab bar.
 
 use std::path::PathBuf;
-use std::time::Duration;
+use std::process::Command;
+use std::time::{Duration, Instant};
 
 use chrono::{Local, Timelike};
 use egui::{Align2, Color32, CornerRadius, Id, Key, LayerId, Order, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
@@ -92,15 +93,24 @@ impl Settings {
 }
 
 pub const APPS_PAGE: usize = 1;
-pub const SETTINGS_PAGE: usize = 2;
-const PAGES: [(Icon, &str); 3] = [(Icon::Home, "Home"), (Icon::Apps, "Apps"), (Icon::Gear, "Settings")];
+pub const AUDIO_PAGE: usize = 2;
+pub const CODING_PAGE: usize = 3;
+pub const SETTINGS_PAGE: usize = 4;
+const PAGES: [(Icon, &str); 5] = [
+    (Icon::Home, "Home"),
+    (Icon::Apps, "Apps"),
+    (Icon::Play, "Audio"),
+    (Icon::Chip, "Coding"),
+    (Icon::Gear, "Settings"),
+];
 
 /// The sections of the Settings page, in the order of the segmented control at its top.
-pub const SECTIONS: [&str; 4] = ["Display", "Network", "Touch", "System"];
+pub const SECTIONS: [&str; 5] = ["Display", "Network", "Touch", "System", "Bluetooth"];
 pub const DISPLAY_SECTION: usize = 0;
 pub const NETWORK_SECTION: usize = 1;
 pub const TOUCH_SECTION: usize = 2;
 pub const SYSTEM_SECTION: usize = 3;
+pub const BLUETOOTH_SECTION: usize = 4;
 
 pub struct KioskApp {
     pub glass: GlassSystem,
@@ -130,6 +140,12 @@ pub struct KioskApp {
     shown_net: bool,
     /// seconds of the fade-in from black so far; None when the fade is off
     fade: Option<f32>,
+    /// BlueZ state is polled periodically; no paired-device list is exposed in this UI.
+    bt_service_active: bool,
+    bt_controller_powered: bool,
+    bt_controller_name: String,
+    bt_checked_at: Option<Instant>,
+    bt_message: String,
 }
 
 /// Length of the fade-in from black after the app starts (or comes back from another app).
@@ -187,6 +203,11 @@ impl KioskApp {
             shown_page: usize::MAX,
             shown_net: false,
             fade: None,
+            bt_service_active: false,
+            bt_controller_powered: false,
+            bt_controller_name: "No detectado".into(),
+            bt_checked_at: None,
+            bt_message: "Estado Bluetooth sin consultar".into(),
         }
     }
 
@@ -329,6 +350,8 @@ impl KioskApp {
             match i {
                 0 => self.home(ui, &l, sc, area, &info),
                 APPS_PAGE => self.store.ui(ui, &l, sc, area, bar_top, time),
+                AUDIO_PAGE => self.audio_page(ui, &l, sc, area, bar_top),
+                CODING_PAGE => self.coding_page(ui, &l, sc, area, bar_top),
                 _ => self.settings_page(ui, &l, sc, area, bar_top, time, &info),
             }
         }
@@ -387,7 +410,7 @@ impl KioskApp {
         let size = l.v(18.0, 15.0);
         text(p, pos2(x0, y), Align2::LEFT_CENTER, &info.hostname, size, sc.white(0.92));
         let now = Local::now();
-        let r = text(p, pos2(x1, y), Align2::RIGHT_CENTER, &now.format("%H:%M").to_string(), size, sc.white(0.92));
+        let r = text(p, pos2(x1, y), Align2::RIGHT_CENTER, &now.format("%I:%M %p").to_string(), size, sc.white(0.92));
         let (ic, ok) = match info.primary() {
             Some(i) if i.wireless => (Icon::Wifi, true),
             Some(_) => (Icon::Ethernet, true),
@@ -408,7 +431,7 @@ impl KioskApp {
             _ => "Good evening",
         };
         text(&p, pos2(x, l.v(190.0, 128.0)), Align2::LEFT_CENTER, greeting, l.v(26.0, 18.0), sc.white(0.78));
-        text(&p, pos2(x - l.v(6.0, 4.0), l.v(300.0, 200.0)), Align2::LEFT_CENTER, &now.format("%H:%M").to_string(), l.v(168.0, 106.0), sc.white(1.0));
+        text(&p, pos2(x - l.v(6.0, 4.0), l.v(300.0, 200.0)), Align2::LEFT_CENTER, &now.format("%I:%M %p").to_string(), l.v(168.0, 106.0), sc.white(1.0));
         text(&p, pos2(x, l.v(408.0, 272.0)), Align2::LEFT_CENTER, &now.format("%A, %-d %B").to_string(), l.v(28.0, 19.0), sc.white(0.85));
 
         // 2 x 2 tiles
@@ -615,6 +638,135 @@ impl KioskApp {
         Self::toggle_row(ui, l, sc, x, xr, y, "Animated wallpaper", "Uses more GPU", "anim", &mut self.settings.animate);
     }
 
+    /// Opens a path or URL in the desktop environment, recording failures in the journal.
+    fn open_external(target: &str) {
+        match Command::new("xdg-open").arg(target).spawn() {
+            Ok(_) => log::info!("opened external target: {target}"),
+            Err(e) => log::error!("could not open {target}: {e}"),
+        }
+    }
+
+    /// Audio hub. Local media is opened in the system file manager; streaming links use the browser.
+    fn audio_page(&mut self, ui: &mut Ui, l: &Lay, sc: Sc, area: Rect, bar_top: f32) {
+        let top = l.v(126.0, 86.0);
+        let ch = bar_top - top - l.v(14.0, 8.0);
+        let card = Self::single_card(l, area, top, ch);
+        let p = ui.painter().clone();
+        let pad = l.v(30.0, 20.0);
+        sc.glass(&p, card, Glass::panel(l.v(34.0, 26.0)));
+        let x = card.left() + pad;
+        text(&p, pos2(x, card.top() + l.v(42.0, 30.0)), Align2::LEFT_CENTER, "Audio", l.v(30.0, 22.0), sc.white(1.0));
+        text(&p, pos2(x, card.top() + l.v(82.0, 58.0)), Align2::LEFT_CENTER, "Local · USB / DVD     Streaming · YouTube / Spotify", l.v(17.0, 14.0), sc.white(0.72));
+        let gap = l.v(16.0, 12.0);
+        let bw = (card.width() - 2.0 * pad - gap) * 0.5;
+        let bh = l.v(58.0, 46.0);
+        let y1 = card.top() + l.v(126.0, 90.0);
+        let y2 = y1 + bh + gap;
+        let r = [
+            Rect::from_min_size(pos2(x, y1), vec2(bw, bh)),
+            Rect::from_min_size(pos2(x + bw + gap, y1), vec2(bw, bh)),
+            Rect::from_min_size(pos2(x, y2), vec2(bw, bh)),
+            Rect::from_min_size(pos2(x + bw + gap, y2), vec2(bw, bh)),
+        ];
+        if w::button(ui, sc, r[0], Id::new("audio-usb"), "USB · Abrir medios", None).clicked() { Self::open_external("/media"); }
+        if w::button(ui, sc, r[1], Id::new("audio-dvd"), "DVD · Abrir medios", None).clicked() { Self::open_external("/media"); }
+        if w::button(ui, sc, r[2], Id::new("audio-youtube"), "YouTube ↗", Some(ACCENT)).clicked() { Self::open_external("https://www.youtube.com"); }
+        if w::button(ui, sc, r[3], Id::new("audio-spotify"), "Spotify ↗", Some(ACCENT)).clicked() { Self::open_external("https://open.spotify.com"); }
+        text(&p, pos2(x, card.bottom() - l.v(24.0, 18.0)), Align2::LEFT_CENTER, "Nota: USB/DVD se abren en /media; YouTube y Spotify se abren en el navegador. Reproductor integrado pendiente.", l.v(13.0, 11.0), sc.white(0.58));
+    }
+
+    /// Coding hub for GPIO diagnostics and the existing Thonny environment.
+    fn coding_page(&mut self, ui: &mut Ui, l: &Lay, sc: Sc, area: Rect, bar_top: f32) {
+        let top = l.v(126.0, 86.0);
+        let ch = bar_top - top - l.v(14.0, 8.0);
+        let card = Self::single_card(l, area, top, ch);
+        let p = ui.painter().clone();
+        let pad = l.v(30.0, 20.0);
+        sc.glass(&p, card, Glass::panel(l.v(34.0, 26.0)));
+        let x = card.left() + pad;
+        text(&p, pos2(x, card.top() + l.v(42.0, 30.0)), Align2::LEFT_CENTER, "Coding · GPIO", l.v(30.0, 22.0), sc.white(1.0));
+        text(&p, pos2(x, card.top() + l.v(82.0, 58.0)), Align2::LEFT_CENTER, "Herramientas del Raspberry Pi. El Arduino Mega conserva el control de motores, ventiladores y ARGB.", l.v(16.0, 13.0), sc.white(0.72));
+        let gap = l.v(16.0, 12.0);
+        let bw = (card.width() - 2.0 * pad - gap) * 0.5;
+        let bh = l.v(58.0, 46.0);
+        let y = card.top() + l.v(142.0, 100.0);
+        let left = Rect::from_min_size(pos2(x, y), vec2(bw, bh));
+        let right = left.translate(vec2(bw + gap, 0.0));
+        if w::button(ui, sc, left, Id::new("coding-thonny"), "Abrir Thonny", Some(ACCENT)).clicked() {
+            match Command::new("thonny").spawn() { Ok(_) => log::info!("Thonny launched from Coding page"), Err(e) => log::error!("Thonny launch failed: {e}") }
+        }
+        if w::button(ui, sc, right, Id::new("coding-gpio"), "Ver GPIO", None).clicked() {
+            match Command::new("x-terminal-emulator").args(["-e", "gpioinfo"]).spawn() { Ok(_) => log::info!("gpioinfo launched"), Err(e) => log::error!("gpioinfo launch failed: {e}") }
+        }
+        text(&p, pos2(x, card.bottom() - l.v(24.0, 18.0)), Align2::LEFT_CENTER, "GPIO usa libgpiod si está instalado y autorizado. No se envían órdenes a los actuadores desde esta pantalla.", l.v(13.0, 11.0), sc.white(0.58));
+    }
+
+    /// Refreshes BlueZ state at most once every three seconds.
+    fn poll_bluetooth(&mut self) {
+        if self.bt_checked_at.is_some_and(|t| t.elapsed() < Duration::from_secs(3)) { return; }
+        self.bt_checked_at = Some(Instant::now());
+        let service = Command::new("systemctl").args(["is-active", "bluetooth"]).output();
+        self.bt_service_active = service.as_ref().is_ok_and(|o| o.status.success() && String::from_utf8_lossy(&o.stdout).trim() == "active");
+        let controller = Command::new("bluetoothctl").arg("show").output();
+        if let Ok(out) = controller {
+            let body = String::from_utf8_lossy(&out.stdout);
+            self.bt_controller_powered = body.lines().any(|line| line.trim().eq_ignore_ascii_case("Powered: yes"));
+            self.bt_controller_name = body.lines().find_map(|line| line.trim().strip_prefix("Name:").map(str::trim).map(str::to_string)).unwrap_or_else(|| "Controlador detectado".into());
+            if !out.status.success() { self.bt_message = String::from_utf8_lossy(&out.stderr).trim().to_string(); }
+        } else {
+            self.bt_controller_powered = false;
+            self.bt_controller_name = "bluetoothctl no disponible".into();
+        }
+    }
+
+    /// BlueZ service controls only; paired devices are intentionally not listed here.
+    fn bluetooth(&mut self, ui: &mut Ui, l: &Lay, sc: Sc, area: Rect, top: f32, ch: f32) {
+        self.poll_bluetooth();
+        let p = ui.painter().clone();
+        let card = Self::single_card(l, area, top, ch);
+        let pad = l.v(30.0, 20.0);
+        sc.glass(&p, card, Glass::panel(l.v(34.0, 26.0)));
+        let x = card.left() + pad;
+        let xr = card.right() - pad;
+        text(&p, pos2(x, card.top() + l.v(42.0, 30.0)), Align2::LEFT_CENTER, "Bluetooth · BlueZ", l.v(30.0, 22.0), sc.white(1.0));
+        let mut y = card.top() + l.v(112.0, 78.0);
+        for (label, value) in [
+            ("Servicio", if self.bt_service_active { "Activo" } else { "Inactivo" }),
+            ("Controlador", self.bt_controller_name.as_str()),
+            ("Radio", if self.bt_controller_powered { "Encendida" } else { "Apagada / no disponible" }),
+            ("A2DP", "Recepción gestionada por BlueZ + PipeWire"),
+        ] {
+            text(&p, pos2(x, y), Align2::LEFT_CENTER, label, l.v(17.0, 14.0), sc.white(0.68));
+            text(&p, pos2(xr, y), Align2::RIGHT_CENTER, value, l.v(17.0, 14.0), sc.white(0.95));
+            y += l.v(46.0, 34.0);
+        }
+        let (start, stop) = Self::button_pair(l, x, xr, card.bottom() - pad);
+        if w::button(ui, sc, start, Id::new("bluez-start"), "Activar", Some(ACCENT)).clicked() {
+            match Command::new("sudo").args(["-n", "systemctl", "start", "bluetooth"]).output() {
+                Ok(out) if out.status.success() => {
+                    match Command::new("bluetoothctl").args(["power", "on"]).output() {
+                        Ok(power) if power.status.success() => self.bt_message = "Bluetooth activado (BlueZ + radio)".into(),
+                        Ok(power) => self.bt_message = format!("Servicio activo, radio sin encender: {}", String::from_utf8_lossy(&power.stderr).trim()),
+                        Err(e) => self.bt_message = format!("Servicio activo; bluetoothctl falló: {e}"),
+                    }
+                    self.bt_checked_at = None;
+                }
+                Ok(out) => { self.bt_message = format!("No se pudo activar: {}", String::from_utf8_lossy(&out.stderr).trim()); log::error!("BlueZ start failed: {}", self.bt_message); }
+                Err(e) => { self.bt_message = format!("No se pudo ejecutar systemctl: {e}"); log::error!("{}", self.bt_message); }
+            }
+        }
+        if w::button(ui, sc, stop, Id::new("bluez-stop"), "Desactivar", None).clicked() {
+            let _ = Command::new("bluetoothctl").args(["power", "off"]).output();
+            match Command::new("sudo").args(["-n", "systemctl", "stop", "bluetooth"]).output() {
+                Ok(out) if out.status.success() => { self.bt_message = "Servicio Bluetooth detenido".into(); self.bt_checked_at = None; }
+                Ok(out) => { self.bt_message = format!("No se pudo desactivar: {}", String::from_utf8_lossy(&out.stderr).trim()); log::error!("BlueZ stop failed: {}", self.bt_message); }
+                Err(e) => { self.bt_message = format!("No se pudo ejecutar systemctl: {e}"); log::error!("{}", self.bt_message); }
+            }
+        }
+        text(&p, pos2(x, card.bottom() - l.v(70.0, 54.0)), Align2::LEFT_CENTER, &self.bt_message, l.v(13.0, 11.0), sc.white(0.65));
+        text(&p, pos2(x, card.bottom() - l.v(48.0, 36.0)), Align2::LEFT_CENTER, "Los botones requieren sudoers sin contraseña para systemctl. No se muestran dispositivos emparejados.", l.v(12.0, 10.0), sc.white(0.48));
+    }
+
     /// The Settings page: a segmented control over the sections, each one a single screen.
     #[allow(clippy::too_many_arguments)]
     fn settings_page(&mut self, ui: &mut Ui, l: &Lay, sc: Sc, area: Rect, bar_top: f32, time: f64, info: &sysinfo::SysInfo) {
@@ -628,7 +780,9 @@ impl KioskApp {
             DISPLAY_SECTION => self.display(ui, l, sc, area, top, ch),
             NETWORK_SECTION => self.network(ui, l, sc, area, top, ch, time, info),
             TOUCH_SECTION => self.touch(ui, l, sc, area, top, ch, time),
-            _ => self.system(ui, l, sc, area, top, ch),
+            SYSTEM_SECTION => self.system(ui, l, sc, area, top, ch),
+            BLUETOOTH_SECTION => self.bluetooth(ui, l, sc, area, top, ch),
+            _ => self.display(ui, l, sc, area, top, ch),
         }
     }
 
