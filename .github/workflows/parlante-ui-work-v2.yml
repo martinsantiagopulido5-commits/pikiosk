@@ -37,7 +37,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          trap 'rc=$?; printf "step=apt exit=%s line=%s command=%s\\n" "$rc" "$LINENO" "$BASH_COMMAND" >> diagnostics/failure.txt; echo "::error title=Falló instalación de dependencias::Código $rc, línea $LINENO"' ERR
+          trap 'rc=$?; printf "step=apt exit=%s line=%s command=%s\n" "$rc" "$LINENO" "$BASH_COMMAND" >> diagnostics/failure.txt; echo "::error title=Falló instalación de dependencias::Código $rc, línea $LINENO"' ERR
           sudo apt-get update 2>&1 | tee diagnostics/apt-update.log
           sudo apt-get install -y pkg-config libdrm-dev libgbm-dev libinput-dev libudev-dev libegl-dev libgles-dev 2>&1 | tee diagnostics/apt-install.log
 
@@ -48,7 +48,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          trap 'rc=$?; printf "step=structure exit=%s line=%s command=%s\\n" "$rc" "$LINENO" "$BASH_COMMAND" >> diagnostics/failure.txt; echo "::error title=Falló validación de estructura::Código $rc, línea $LINENO"' ERR
+          trap 'rc=$?; printf "step=structure exit=%s line=%s command=%s\n" "$rc" "$LINENO" "$BASH_COMMAND" >> diagnostics/failure.txt; echo "::error title=Falló validación de estructura::Código $rc, línea $LINENO"' ERR
           exec > >(tee -a diagnostics/structure.log) 2>&1
           test -d kiosk-ui || { echo '::error::Falta kiosk-ui/'; exit 1; }
           test -d kiosk-kit || { echo '::error::Falta kiosk-kit/'; exit 1; }
@@ -61,21 +61,21 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          trap 'rc=$?; printf "step=cargo-check exit=%s line=%s command=%s\\n" "$rc" "$LINENO" "$BASH_COMMAND" >> diagnostics/failure.txt; echo "::error title=Falló cargo check::Código $rc, línea $LINENO"' ERR
+          trap 'rc=$?; printf "step=cargo-check exit=%s line=%s command=%s\n" "$rc" "$LINENO" "$BASH_COMMAND" >> diagnostics/failure.txt; echo "::error title=Falló cargo check::Código $rc, línea $LINENO"' ERR
           cargo check --locked --workspace 2>&1 | tee diagnostics/cargo-check.log
 
       - name: Ejecutar pruebas de forma secuencial
         shell: bash
         run: |
           set -Eeuo pipefail
-          trap 'rc=$?; printf "step=cargo-test exit=%s line=%s command=%s\\n" "$rc" "$LINENO" "$BASH_COMMAND" >> diagnostics/failure.txt; echo "::error title=Falló cargo test::Código $rc, línea $LINENO"' ERR
+          trap 'rc=$?; printf "step=cargo-test exit=%s line=%s command=%s\n" "$rc" "$LINENO" "$BASH_COMMAND" >> diagnostics/failure.txt; echo "::error title=Falló cargo test::Código $rc, línea $LINENO"' ERR
           cargo test --locked --workspace -- --test-threads=1 2>&1 | tee diagnostics/cargo-test.log
 
       - name: Compilar binario para Raspberry Pi 3B+ (ARM64)
         shell: bash
         run: |
           set -Eeuo pipefail
-          trap 'rc=$?; printf "step=arm64-build exit=%s line=%s command=%s\\n" "$rc" "$LINENO" "$BASH_COMMAND" >> diagnostics/failure.txt; echo "::error title=Falló compilación ARM64::Código $rc, línea $LINENO"' ERR
+          trap 'rc=$?; printf "step=arm64-build exit=%s line=%s command=%s\n" "$rc" "$LINENO" "$BASH_COMMAND" >> diagnostics/failure.txt; echo "::error title=Falló compilación ARM64::Código $rc, línea $LINENO"' ERR
           sudo dpkg --add-architecture arm64
           sudo apt-get update 2>&1 | tee diagnostics/arm64-apt-update.log
           sudo apt-get install -y gcc-aarch64-linux-gnu libc6-dev-arm64-cross libdrm-dev:arm64 libgbm-dev:arm64 libinput-dev:arm64 libudev-dev:arm64 libegl-dev:arm64 libgles-dev:arm64 2>&1 | tee diagnostics/arm64-apt-install.log
@@ -90,7 +90,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          trap 'rc=$?; printf "step=package exit=%s line=%s command=%s\\n" "$rc" "$LINENO" "$BASH_COMMAND" >> diagnostics/failure.txt; echo "::error title=Falló empaquetado::Código $rc, línea $LINENO"' ERR
+          trap 'rc=$?; printf "step=package exit=%s line=%s command=%s\n" "$rc" "$LINENO" "$BASH_COMMAND" >> diagnostics/failure.txt; echo "::error title=Falló empaquetado::Código $rc, línea $LINENO"' ERR
           exec > >(tee -a diagnostics/package.log) 2>&1
           mkdir -p dist/Parlante-UI-Work
           cp -a kiosk-ui kiosk-kit deploy dist/Parlante-UI-Work/
