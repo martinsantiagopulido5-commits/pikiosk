@@ -2,7 +2,7 @@
 //!
 //!   kiosk-ui                         fullscreen on the display (DRM/KMS, Linux)
 //!   kiosk-ui --window                in a desktop window (build with --features desktop)
-//!   kiosk-ui --screenshot out.png [--size 1280x720] [--page home|apps|display|network|touch|system|all]
+//!   kiosk-ui --screenshot out.png [--size 1280x720] [--page home|apps|audio|coding|display|network|touch|system|bluetooth|all]
 //!
 //! Environment: KIOSK_DATA (settings + wallpaper.jpg), KIOSK_WALLPAPER,
 //! KIOSK_THEME, KIOSK_SCALE, KIOSK_FPS (default 30), KIOSK_MODE (e.g. 1280x720).
@@ -24,13 +24,16 @@ mod desktop;
 use app::KioskApp;
 
 /// What `--page` can show: (page, Settings section, name).
-const SHOTS: [(usize, usize, &str); 6] = [
+const SHOTS: [(usize, usize, &str); 9] = [
     (0, 0, "home"),
     (app::APPS_PAGE, 0, "apps"),
+    (app::AUDIO_PAGE, 0, "audio"),
+    (app::CODING_PAGE, 0, "coding"),
     (app::SETTINGS_PAGE, app::DISPLAY_SECTION, "display"),
     (app::SETTINGS_PAGE, app::NETWORK_SECTION, "network"),
     (app::SETTINGS_PAGE, app::TOUCH_SECTION, "touch"),
     (app::SETTINGS_PAGE, app::SYSTEM_SECTION, "system"),
+    (app::SETTINGS_PAGE, app::BLUETOOTH_SECTION, "bluetooth"),
 ];
 
 fn usage() -> ! {
@@ -61,7 +64,7 @@ fn main() -> anyhow::Result<()> {
                 pages = match args.next().as_deref() {
                     Some("all") => SHOTS.to_vec(),
                     // "controls" and "settings" are the old names of the Display section
-                    Some("controls" | "settings") => vec![SHOTS[2]],
+                    Some("controls" | "settings") => vec![SHOTS[4]],
                     Some(name) => vec![*SHOTS.iter().find(|s| s.2 == name).unwrap_or_else(|| usage())],
                     None => usage(),
                 }
