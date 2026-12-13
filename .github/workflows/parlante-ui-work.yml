@@ -1,0 +1,127 @@
+name: Parlante-UI-Work — Exportar y validar
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+    paths:
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'LICENSE'
+      - 'kiosk-ui/**'
+      - 'kiosk-kit/**'
+      - '.github/workflows/parlante-ui-work.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-export:
+    name: Validar y empaquetar Parlante-UI-Work
+    runs-on: ubuntu-latest
+    # GitHub-hosted runners permiten hasta 360 minutos por job.
+    # Para un límite real de 8 horas se necesitaría un runner propio.
+    timeout-minutes: 360
+
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar dependencias nativas de Linux
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            pkg-config \
+            libdrm-dev \
+            libgbm-dev \
+            libinput-dev \
+            libudev-dev \
+            libegl-dev \
+            libgles-dev
+
+      - name: Instalar Rust estable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Validar estructura de la UI
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d kiosk-ui || { echo "::error::Falta kiosk-ui/"; exit 1; }
+          test -d kiosk-kit || { echo "::error::Falta kiosk-kit/"; exit 1; }
+          test -f Cargo.lock || { echo "::error::Falta Cargo.lock"; exit 1; }
+          test -f LICENSE || { echo "::error::Falta LICENSE"; exit 1; }
+          test -f kiosk-ui/Cargo.toml || { echo "::error::Falta kiosk-ui/Cargo.toml"; exit 1; }
+          test -f kiosk-kit/Cargo.toml || { echo "::error::Falta kiosk-kit/Cargo.toml"; exit 1; }
+
+      - name: Comprobar compilación de la UI
+        run: cargo check --locked --workspace
+
+      - name: Preparar Parlante-UI-Work sin modificar el código fuente
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/Parlante-UI-Work
+          cp -a kiosk-ui kiosk-kit dist/Parlante-UI-Work/
+          cp Cargo.lock LICENSE dist/Parlante-UI-Work/
+
+          cat > dist/Parlante-UI-Work/Cargo.toml <<'EOF'
+          [workspace]
+          members = ["kiosk-ui", "kiosk-kit"]
+          resolver = "3"
+
+          [workspace.package]
+          version = "0.4.0"
+          edition = "2024"
+          license = "MIT"
+          rust-version = "1.88"
+
+          [profile.release]
+          lto = "thin"
+          strip = true
+          panic = "abort"
+          EOF
+
+          cat > dist/Parlante-UI-Work/INTEGRACION-PARLANTEOS.md <<'EOF'
+          # Plan de integración de Parlante-UI-Work
+
+          Este paquete conserva la UI de PiKiosk como base de trabajo local en PC.
+          Este workflow valida y empaqueta el código; no implementa funciones,
+          no despliega cambios en la Raspberry Pi y no modifica el código fuente.
+
+          ## Apartados funcionales acordados
+
+          1. Bluetooth e integración: conexión con ESP32, audio Bluetooth A2DP
+             y canal BLE para datos/control de la aplicación.
+          2. USB: apartado independiente para explorar y reproducir archivos
+             desde memorias USB.
+          3. Streaming: apartado propio para fuentes de audio y vídeo.
+          4. GPIO: integración con Arduino Mega para motores, ventiladores y
+             las cuatro zonas ARGB, respetando la arquitectura definida.
+          5. Audio: reproducción y controles de audio, con salida de la
+             Raspberry Pi hacia el amplificador ZK-MT21.
+
+          ## Fuera del alcance actual
+
+          - Panel de monitorización del sistema.
+          - Apartado general de configuración.
+          - Instalación o despliegue automático en la Raspberry Pi.
+          - Implementación automática de hardware o servicios no definidos.
+
+          ## Validación
+
+          GitHub Actions comprueba la estructura y ejecuta cargo check.
+          La prueba en hardware real sigue siendo manual.
+          EOF
+
+          SHORT_SHA="${GITHUB_SHA::7}"
+          cd dist
+          zip -qr "Parlante-UI-Work-${SHORT_SHA}.zip" Parlante-UI-Work
+
+      - name: Publicar paquete descargable
+        uses: actions/upload-artifact@v4
+        with:
+          name: Parlante-UI-Work-${{ github.sha }}
+          path: dist/Parlante-UI-Work-*.zip
+          if-no-files-found: error
+          retention-days: 30
