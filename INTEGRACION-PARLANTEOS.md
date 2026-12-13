@@ -40,7 +40,7 @@ probado en la Raspberry Pi 3B+ con Raspberry Pi OS Lite 64-bit.
 
 ## Validación
 
-El workflow valida la estructura, ejecuta cargo check y cargo test, conserva logs
-y adjunta diagnósticos incluso cuando un paso falla. Una validación Rust correcta
+El workflow valida la estructura, ejecuta cargo check y cargo test, compila un binario
+aarch64-unknown-linux-gnu para Raspberry Pi y adjunta logs/diagnósticos incluso si falla. Una validación Rust correcta
 no certifica por sí sola la reproducción multimedia, Bluetooth, GPIO, pantalla,
 arranque o hardware. Esas funciones requieren pruebas físicas en la Raspberry Pi.
