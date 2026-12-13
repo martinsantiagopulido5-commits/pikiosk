@@ -71,13 +71,13 @@ mod tests {
             t += 0.03;
         }
 
-        // tab bar: 600 wide, three items; the third is "Settings"
-        let tab = |i: f32| pos2(640.0 - 300.0 + 6.0 + (600.0 - 12.0) / 3.0 * (i + 0.5), 720.0 - 24.0 - 35.0);
-        click(&mut off, &mut app, &mut t, tab(2.0), tab(2.0));
+        // tab bar: 600 wide, five items; the fifth is "Settings"
+        let tab = |i: f32| pos2(640.0 - 300.0 + 6.0 + (600.0 - 12.0) / 5.0 * (i + 0.5), 720.0 - 24.0 - 35.0);
+        click(&mut off, &mut app, &mut t, tab(4.0), tab(4.0));
         assert_eq!(app.page, crate::app::SETTINGS_PAGE, "tab bar should switch to Settings");
 
-        // the sections: a segmented control, 1000 wide at x 140, four segments, 106 down
-        let section = |i: f32| pos2(140.0 + 250.0 * (i + 0.5), 106.0);
+        // the sections: a segmented control, 1000 wide at x 140, five segments, 106 down
+        let section = |i: f32| pos2(140.0 + 200.0 * (i + 0.5), 106.0);
         click(&mut off, &mut app, &mut t, section(3.0), section(3.0));
         assert_eq!(app.section, crate::app::SYSTEM_SECTION);
 
@@ -130,8 +130,8 @@ mod tests {
             t += 0.03;
         }
 
-        // compact tab bar: 500 wide, 10 from the bottom; third item is Settings, which opens on Display
-        let tab = pos2(150.0 + 6.0 + (488.0 / 3.0) * 2.5, 440.0);
+        // compact tab bar: 500 wide, 10 from the bottom; fifth item is Settings, which opens on Display
+        let tab = pos2(150.0 + 6.0 + (488.0 / 5.0) * 4.5, 440.0);
         click(&mut off, &mut app, &mut t, tab, tab);
         assert_eq!(app.page, crate::app::SETTINGS_PAGE);
         assert_eq!(app.section, crate::app::DISPLAY_SECTION);
@@ -161,10 +161,10 @@ mod tests {
         }
         let tap = |off: &mut Offscreen, app: &mut KioskApp, t: &mut f64, p: egui::Pos2| click(off, app, t, p, p);
 
-        // Settings: third tab of the 500 wide compact bar, then the Touch section (third of four, 189 wide from x 22)
+        // Settings: fifth tab of the 500 wide compact bar, then Touch (third of five sections, 151.2 wide from x 22)
         tap(&mut off, &mut app, &mut t, pos2(150.0 + 6.0 + (488.0 / 3.0) * 2.5, 440.0));
         assert_eq!(app.page, crate::app::SETTINGS_PAGE, "tab bar should switch to Settings");
-        tap(&mut off, &mut app, &mut t, pos2(22.0 + 189.0 * 2.5, 65.0));
+        tap(&mut off, &mut app, &mut t, pos2(22.0 + (756.0 / 5.0) * 2.5, 65.0));
         assert_eq!(app.section, crate::app::TOUCH_SECTION);
 
         // "Calibrate" button, bottom left of the Touch screen card
@@ -342,10 +342,10 @@ mod tests {
                 settle(off, app, t, 12);
             };
 
-            // second tab of the three
+            // second tab of the five
             let bar_w = l.v(600.0, 500.0);
             let bar_top = h - l.v(70.0, 60.0) - l.v(24.0, 10.0);
-            let tab = pos2(w * 0.5 - bar_w * 0.5 + 6.0 + (bar_w - 12.0) / 3.0 * 1.5, h - l.v(24.0, 10.0) - l.v(70.0, 60.0) * 0.5);
+            let tab = pos2(w * 0.5 - bar_w * 0.5 + 6.0 + (bar_w - 12.0) / 5.0 * 1.5, h - l.v(24.0, 10.0) - l.v(70.0, 60.0) * 0.5);
             click(&mut off, &mut app, &mut t, tab, tab);
             assert_eq!(app.page, crate::app::APPS_PAGE);
             for _ in 0..200 {
