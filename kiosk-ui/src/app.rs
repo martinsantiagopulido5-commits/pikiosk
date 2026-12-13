@@ -387,7 +387,7 @@ impl KioskApp {
         let size = l.v(18.0, 15.0);
         text(p, pos2(x0, y), Align2::LEFT_CENTER, &info.hostname, size, sc.white(0.92));
         let now = Local::now();
-        let r = text(p, pos2(x1, y), Align2::RIGHT_CENTER, &now.format("%H:%M").to_string(), size, sc.white(0.92));
+        let r = text(p, pos2(x1, y), Align2::RIGHT_CENTER, &now.format("%I:%M %p").to_string(), size, sc.white(0.92));
         let (ic, ok) = match info.primary() {
             Some(i) if i.wireless => (Icon::Wifi, true),
             Some(_) => (Icon::Ethernet, true),
@@ -408,7 +408,7 @@ impl KioskApp {
             _ => "Good evening",
         };
         text(&p, pos2(x, l.v(190.0, 128.0)), Align2::LEFT_CENTER, greeting, l.v(26.0, 18.0), sc.white(0.78));
-        text(&p, pos2(x - l.v(6.0, 4.0), l.v(300.0, 200.0)), Align2::LEFT_CENTER, &now.format("%H:%M").to_string(), l.v(168.0, 106.0), sc.white(1.0));
+        text(&p, pos2(x - l.v(6.0, 4.0), l.v(300.0, 200.0)), Align2::LEFT_CENTER, &now.format("%I:%M %p").to_string(), l.v(168.0, 106.0), sc.white(1.0));
         text(&p, pos2(x, l.v(408.0, 272.0)), Align2::LEFT_CENTER, &now.format("%A, %-d %B").to_string(), l.v(28.0, 19.0), sc.white(0.85));
 
         // 2 x 2 tiles
