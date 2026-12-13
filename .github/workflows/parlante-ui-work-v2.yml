@@ -26,13 +26,6 @@ jobs:
       - name: Descargar el repositorio
         uses: actions/checkout@v4
 
-      - name: Preparar diagnóstico
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          mkdir -p diagnostics
-          printf 'commit=%s\nbranch=%s\nevent=%s\n' "$GITHUB_SHA" "$GITHUB_REF_NAME" "$GITHUB_EVENT_NAME" | tee diagnostics/context.txt
-
       - name: Instalar dependencias nativas de Linux
         run: |
           sudo apt-get update
@@ -60,21 +53,16 @@ jobs:
           test -f kiosk-kit/Cargo.toml || { echo "::error::Falta kiosk-kit/Cargo.toml"; exit 1; }
 
       - name: Comprobar compilación de la UI
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          trap 'rc=$?; printf "exit=%s line=%s command=%s\\n" "$rc" "$LINENO" "$BASH_COMMAND" >> diagnostics/failure.txt; echo "::error title=Falló cargo check::Código de salida $rc, línea $LINENO"' ERR
-          cargo check --locked --workspace 2>&1 | tee diagnostics/cargo-check.log
+        run: cargo check --locked --workspace
 
       - name: Ejecutar pruebas de forma secuencial
         shell: bash
         run: |
-          set -Eeuo pipefail
-          trap 'rc=$?; printf "exit=%s line=%s command=%s\\n" "$rc" "$LINENO" "$BASH_COMMAND" >> diagnostics/failure.txt; echo "::error title=Falló cargo test::Código de salida $rc, línea $LINENO"' ERR
+          set -euo pipefail
           # Los tests headless comparten variables de entorno del proceso
           # (KIOSKD_SOCK, KIOSK_DATA y KIOSK_BACKLIGHT). Serializarlos evita
           # que una prueba cambie la configuración de otra mientras corre.
-          cargo test --locked --workspace -- --test-threads=1 2>&1 | tee diagnostics/cargo-test.log
+          cargo test --locked --workspace -- --test-threads=1
 
       - name: Preparar Parlante-UI-Work sin modificar el código fuente
         shell: bash
@@ -159,34 +147,10 @@ jobs:
           cd dist
           zip -qr "Parlante-UI-Work-${SHORT_SHA}.zip" Parlante-UI-Work
 
-      - name: Publicar paquete y diagnósticos
-        if: always()
+      - name: Publicar paquete descargable
         uses: actions/upload-artifact@v4
         with:
           name: Parlante-UI-Work-${{ github.sha }}
-          path: |
-            dist/Parlante-UI-Work-*.zip
-            diagnostics/**
-          if-no-files-found: warn
+          path: dist/Parlante-UI-Work-*.zip
+          if-no-files-found: error
           retention-days: 30
-
-      - name: Resumen del resultado
-        if: always()
-        shell: bash
-        run: |
-          {
-            echo '## Diagnóstico Parlante-UI-Work'
-            echo "- Commit: \`$GITHUB_SHA\`"
-            echo "- Rama: \`$GITHUB_REF_NAME\`"
-            if [[ -s diagnostics/failure.txt ]]; then
-              echo '- Resultado: **FALLO**'
-              echo '```text'
-              cat diagnostics/failure.txt
-              echo '```'
-            elif [[ '${{ job.status }}' == 'success' ]]; then
-              echo '- Resultado: **CORRECTO**'
-            else
-              echo '- Resultado: **FALLO** (revisar el paso marcado en rojo y sus logs)'
-            fi
-            echo '- Los logs completos y el contexto se adjuntan como artifact.'
-          } >> "$GITHUB_STEP_SUMMARY"
