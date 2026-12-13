@@ -1,17 +1,8 @@
 name: Parlante-UI-Work — Exportar y validar
 
+# Legacy workflow retained for manual reference; v2 is the active push workflow.
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - master
-    paths:
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'LICENSE'
-      - 'kiosk-ui/**'
-      - 'kiosk-kit/**'
-      - '.github/workflows/parlante-ui-work.yml'
 
 permissions:
   contents: read
