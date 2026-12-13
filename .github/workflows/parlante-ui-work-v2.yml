@@ -1,0 +1,156 @@
+name: Parlante-UI-Work v2 — Exportar y validar
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+    paths:
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'LICENSE'
+      - 'kiosk-ui/**'
+      - 'kiosk-kit/**'
+      - '.github/workflows/parlante-ui-work-v2.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-export:
+    name: Validar y empaquetar Parlante-UI-Work
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar dependencias nativas de Linux
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            pkg-config \
+            libdrm-dev \
+            libgbm-dev \
+            libinput-dev \
+            libudev-dev \
+            libegl-dev \
+            libgles-dev
+
+      - name: Instalar Rust estable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Validar estructura de la UI
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d kiosk-ui || { echo "::error::Falta kiosk-ui/"; exit 1; }
+          test -d kiosk-kit || { echo "::error::Falta kiosk-kit/"; exit 1; }
+          test -f Cargo.lock || { echo "::error::Falta Cargo.lock"; exit 1; }
+          test -f LICENSE || { echo "::error::Falta LICENSE"; exit 1; }
+          test -f kiosk-ui/Cargo.toml || { echo "::error::Falta kiosk-ui/Cargo.toml"; exit 1; }
+          test -f kiosk-kit/Cargo.toml || { echo "::error::Falta kiosk-kit/Cargo.toml"; exit 1; }
+
+      - name: Comprobar compilación de la UI
+        run: cargo check --locked --workspace
+
+      - name: Ejecutar pruebas de forma secuencial
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Los tests headless comparten variables de entorno del proceso
+          # (KIOSKD_SOCK, KIOSK_DATA y KIOSK_BACKLIGHT). Serializarlos evita
+          # que una prueba cambie la configuración de otra mientras corre.
+          cargo test --locked --workspace -- --test-threads=1
+
+      - name: Preparar Parlante-UI-Work sin modificar el código fuente
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/Parlante-UI-Work
+          cp -a kiosk-ui kiosk-kit dist/Parlante-UI-Work/
+          cp Cargo.lock LICENSE dist/Parlante-UI-Work/
+
+          cat > dist/Parlante-UI-Work/Cargo.toml <<'EOF'
+          [workspace]
+          members = ["kiosk-ui", "kiosk-kit"]
+          resolver = "3"
+
+          [workspace.package]
+          version = "0.4.0"
+          edition = "2024"
+          license = "MIT"
+          rust-version = "1.88"
+
+          [profile.release]
+          lto = "thin"
+          strip = true
+          panic = "abort"
+          EOF
+
+          cat > dist/Parlante-UI-Work/INTEGRACION-PARLANTEOS.md <<'EOF'
+          # Parlante-UI-Work — Requisitos de integración y aceptación
+
+          Este paquete conserva la UI de PiKiosk como base de trabajo local.
+          El workflow comprueba y empaqueta el código; no implementa por sí solo
+          las funciones descritas aquí ni instala o despliega nada en la Pi.
+
+          ## 1. Integración de funciones
+
+          ### Bluetooth
+          - Controles en Configuración para activar o desactivar el servicio
+            Bluetooth integrado de Raspberry Pi mediante BlueZ.
+          - Mostrar el estado real del servicio/controlador.
+          - Usar A2DP para recibir audio Bluetooth.
+          - No incorporar ESP32 a la arquitectura de ParlanteOS.
+
+          ### Audio
+          - Añadir un apartado principal llamado "Audio".
+          - Dentro, "Local" con las fuentes USB y DVD.
+          - Dentro, "Streaming" con YouTube y Spotify.
+          - No afirmar que una fuente funciona hasta integrar y probar su backend.
+
+          ### Coding
+          - Añadir un apartado "Coding" con herramientas para configurar GPIO.
+          - Arduino Mega controla motores, ventiladores y las cuatro zonas ARGB.
+          - No trasladar esas funciones al ESP32 ni asumir que la Pi las controla.
+
+          ## 2. Ejecución automática
+          - Preparar el inicio automático de la UI al arrancar ParlanteOS.
+          - Validar el arranque y la recuperación si la UI se cierra.
+          - No instalar ni habilitar servicios en la Raspberry Pi desde este workflow.
+
+          ## 3. Corrección de errores
+          - Corregir errores de compilación y fallos reproducibles de la UI.
+          - Ejecutar cargo check y cargo test cuando existan pruebas.
+          - Realizar pruebas manuales de navegación, pantalla táctil y hardware.
+          - Una compilación correcta no equivale a una UI libre de bugs.
+
+          ## 4. Startup elegante
+          - Pantalla de inicio coherente con ParlanteOS y AURION.
+          - Evitar pantallas de consola innecesarias durante el arranque.
+          - Verificar transición limpia desde startup hasta la UI.
+
+          ## Criterio de aceptación
+          Marcar un requisito como implementado solo después de revisar el código
+          correspondiente y probarlo. cargo check/cargo test no certifican por sí
+          solos BlueZ, USB, DVD, YouTube, Spotify, GPIO, autoarranque ni hardware.
+
+          ## Límites
+          Este workflow exporta código fuente y ejecuta validaciones Rust. No
+          implementa automáticamente las funciones, no configura la Raspberry Pi
+          y no modifica el sistema operativo instalado.
+          EOF
+
+          SHORT_SHA="${GITHUB_SHA::7}"
+          cd dist
+          zip -qr "Parlante-UI-Work-${SHORT_SHA}.zip" Parlante-UI-Work
+
+      - name: Publicar paquete descargable
+        uses: actions/upload-artifact@v4
+        with:
+          name: Parlante-UI-Work-${{ github.sha }}
+          path: dist/Parlante-UI-Work-*.zip
+          if-no-files-found: error
+          retention-days: 30
