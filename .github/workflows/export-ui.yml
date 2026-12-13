@@ -1,16 +1,7 @@
-name: Exportar UI de PiKiosk para ParlanteOS
+name: Exportar UI de PiKiosk para ParlanteOS (legacy)
 
+# Retired from automatic pushes; Parlante-UI-Work v2 is the active exporter.
 on:
-  push:
-    branches:
-      - master
-    paths:
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'LICENSE'
-      - 'kiosk-ui/**'
-      - 'kiosk-kit/**'
-      - '.github/workflows/export-ui.yml'
   workflow_dispatch:
 
 permissions:

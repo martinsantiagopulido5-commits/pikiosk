@@ -18,10 +18,6 @@ fi
 install -d -o parlanteos -g parlanteos -m 0755 /opt/parlanteos/bin /var/lib/parlanteos
 install -o root -g root -m 0755 "$BIN" /opt/parlanteos/bin/kiosk-ui
 install -o root -g root -m 0644 "$(dirname "$0")/systemd/parlanteos-ui.service" /etc/systemd/system/parlanteos-ui.service
-SYSTEMCTL_PATH="$(command -v systemctl)"
-printf 'parlanteos ALL=(root) NOPASSWD: %s start bluetooth, %s stop bluetooth\\n' "$SYSTEMCTL_PATH" "$SYSTEMCTL_PATH" > /etc/sudoers.d/parlanteos-bluetooth
-chmod 0440 /etc/sudoers.d/parlanteos-bluetooth
-visudo -cf /etc/sudoers.d/parlanteos-bluetooth
 systemctl daemon-reload
 
 echo "Binario y unidad instalados."
