@@ -11,7 +11,7 @@ StartLimitIntervalSec=0
 Type=simple
 User=parlanteos
 Group=parlanteos
-SupplementaryGroups=video render input audio bluetooth
+SupplementaryGroups=video render input audio bluetooth gpio
 WorkingDirectory=/opt/parlanteos
 Environment=KIOSK_HOSTNAME=AURION
 Environment=KIOSK_DATA=/var/lib/parlanteos

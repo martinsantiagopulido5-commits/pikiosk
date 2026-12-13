@@ -19,8 +19,8 @@ probado en la Raspberry Pi 3B+ con Raspberry Pi OS Lite 64-bit.
 - YouTube y Spotify abren sus sitios en el navegador; no hay reproductor integrado.
 - Los controles BlueZ requieren permisos sudoers limitados para systemctl.
   A2DP depende de BlueZ y PipeWire configurados en el sistema.
-- Coding abre Thonny y gpioinfo cuando están instalados. No configura pines desde
-  la UI todavía.
+- Coding permite consultar gpioinfo desde la UI y abre Thonny solo si hay una
+  sesión gráfica. La configuración de pines desde la UI sigue pendiente.
 - No se debe trasladar el control de motores, ventiladores o ARGB al Raspberry Pi.
   Esas funciones siguen perteneciendo al Arduino Mega.
 - No incluir ESP32 en la arquitectura ParlanteOS.

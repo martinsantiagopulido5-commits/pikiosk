@@ -146,6 +146,7 @@ pub struct KioskApp {
     bt_controller_name: String,
     bt_checked_at: Option<Instant>,
     bt_message: String,
+    gpio_summary: String,
 }
 
 /// Length of the fade-in from black after the app starts (or comes back from another app).
@@ -208,6 +209,7 @@ impl KioskApp {
             bt_controller_name: "No detectado".into(),
             bt_checked_at: None,
             bt_message: "Estado Bluetooth sin consultar".into(),
+            gpio_summary: "Pulsa Actualizar GPIO para consultar gpioinfo.".into(),
         }
     }
 
@@ -640,9 +642,10 @@ impl KioskApp {
 
     /// Opens a path or URL in the desktop environment, recording failures in the journal.
     fn open_external(target: &str) {
-        match Command::new("xdg-open").arg(target).spawn() {
-            Ok(_) => log::info!("opened external target: {target}"),
-            Err(e) => log::error!("could not open {target}: {e}"),
+        match Command::new("xdg-open").arg(target).output() {
+            Ok(out) if out.status.success() => log::info!("opened external target: {target}"),
+            Ok(out) => log::error!("xdg-open failed for {target}: {}", String::from_utf8_lossy(&out.stderr).trim()),
+            Err(e) => log::error!("could not start xdg-open for {target}: {e}"),
         }
     }
 
@@ -693,12 +696,25 @@ impl KioskApp {
         let left = Rect::from_min_size(pos2(x, y), vec2(bw, bh));
         let right = left.translate(vec2(bw + gap, 0.0));
         if w::button(ui, sc, left, Id::new("coding-thonny"), "Abrir Thonny", Some(ACCENT)).clicked() {
-            match Command::new("thonny").spawn() { Ok(_) => log::info!("Thonny launched from Coding page"), Err(e) => log::error!("Thonny launch failed: {e}") }
+            if std::env::var_os("DISPLAY").is_none() && std::env::var_os("WAYLAND_DISPLAY").is_none() {
+                self.gpio_summary = "Thonny necesita una sesión gráfica; esta UI está ejecutándose directamente en pantalla.".into();
+                log::warn!("Thonny launch skipped: no graphical session variables");
+            } else {
+                match Command::new("thonny").spawn() { Ok(_) => log::info!("Thonny launched from Coding page"), Err(e) => { self.gpio_summary = format!("No se pudo abrir Thonny: {e}"); log::error!("{}", self.gpio_summary); } }
+            }
         }
-        if w::button(ui, sc, right, Id::new("coding-gpio"), "Ver GPIO", None).clicked() {
-            match Command::new("x-terminal-emulator").args(["-e", "gpioinfo"]).spawn() { Ok(_) => log::info!("gpioinfo launched"), Err(e) => log::error!("gpioinfo launch failed: {e}") }
+        if w::button(ui, sc, right, Id::new("coding-gpio"), "Actualizar GPIO", None).clicked() {
+            match Command::new("gpioinfo").output() {
+                Ok(out) if out.status.success() => {
+                    self.gpio_summary = String::from_utf8_lossy(&out.stdout).lines().take(3).collect::<Vec<_>>().join(" · ");
+                    if self.gpio_summary.is_empty() { self.gpio_summary = "gpioinfo no devolvió líneas.".into(); }
+                }
+                Ok(out) => self.gpio_summary = format!("gpioinfo: {}", String::from_utf8_lossy(&out.stderr).trim()),
+                Err(e) => self.gpio_summary = format!("gpioinfo no disponible: {e}"),
+            }
         }
-        text(&p, pos2(x, card.bottom() - l.v(24.0, 18.0)), Align2::LEFT_CENTER, "GPIO usa libgpiod si está instalado y autorizado. No se envían órdenes a los actuadores desde esta pantalla.", l.v(13.0, 11.0), sc.white(0.58));
+        text(&p, pos2(x, y + bh + l.v(30.0, 22.0)), Align2::LEFT_CENTER, &self.gpio_summary, l.v(13.0, 11.0), sc.white(0.72));
+        text(&p, pos2(x, card.bottom() - l.v(24.0, 18.0)), Align2::LEFT_CENTER, "GPIO usa libgpiod si está instalado y autorizado. Arduino Mega conserva motores, ventiladores y ARGB.", l.v(13.0, 11.0), sc.white(0.58));
     }
 
     /// Refreshes BlueZ state at most once every three seconds.
