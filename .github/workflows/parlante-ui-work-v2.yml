@@ -1,10 +1,9 @@
-name: Parlante-UI-Work v2 — Exportar y validar
+name: Parlante-UI-Work v2 — Validar y exportar
 
 on:
   workflow_dispatch:
   push:
-    branches:
-      - master
+    branches: [master]
     paths:
       - 'Cargo.toml'
       - 'Cargo.lock'
@@ -12,6 +11,7 @@ on:
       - 'kiosk-ui/**'
       - 'kiosk-kit/**'
       - 'deploy/**'
+      - 'INTEGRACION-PARLANTEOS.md'
       - '.github/workflows/parlante-ui-work-v2.yml'
 
 permissions:
@@ -22,19 +22,24 @@ jobs:
     name: Validar y empaquetar Parlante-UI-Work
     runs-on: ubuntu-latest
     timeout-minutes: 360
-
     steps:
       - name: Descargar el repositorio
         uses: actions/checkout@v4
+
+      - name: Preparar diagnóstico
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p diagnostics
+          printf 'commit=%s\nbranch=%s\nevent=%s\n' "$GITHUB_SHA" "$GITHUB_REF_NAME" "$GITHUB_EVENT_NAME" | tee diagnostics/context.txt
 
       - name: Instalar dependencias nativas de Linux
         shell: bash
         run: |
           set -Eeuo pipefail
-          trap 'rc=$?; printf "exit=%s line=%s command=%s\\n" "$rc" "$LINENO" "$BASH_COMMAND" >> diagnostics/failure.txt; echo "::error title=Falló instalación de dependencias::Código de salida $rc, línea $LINENO"' ERR
+          trap 'rc=$?; printf "step=apt exit=%s line=%s command=%s\\n" "$rc" "$LINENO" "$BASH_COMMAND" >> diagnostics/failure.txt; echo "::error title=Falló instalación de dependencias::Código $rc, línea $LINENO"' ERR
           sudo apt-get update 2>&1 | tee diagnostics/apt-update.log
-          sudo apt-get install -y \\
-            pkg-config libdrm-dev libgbm-dev libinput-dev libudev-dev libegl-dev libgles-dev 2>&1 | tee diagnostics/apt-install.log
+          sudo apt-get install -y pkg-config libdrm-dev libgbm-dev libinput-dev libudev-dev libegl-dev libgles-dev 2>&1 | tee diagnostics/apt-install.log
 
       - name: Instalar Rust estable
         uses: dtolnay/rust-toolchain@stable
@@ -43,38 +48,38 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          trap 'rc=$?; printf "exit=%s line=%s command=%s\\n" "$rc" "$LINENO" "$BASH_COMMAND" >> diagnostics/failure.txt; echo "::error title=Falló validación de estructura::Código de salida $rc, línea $LINENO"' ERR
+          trap 'rc=$?; printf "step=structure exit=%s line=%s command=%s\\n" "$rc" "$LINENO" "$BASH_COMMAND" >> diagnostics/failure.txt; echo "::error title=Falló validación de estructura::Código $rc, línea $LINENO"' ERR
           exec > >(tee -a diagnostics/structure.log) 2>&1
-          test -d kiosk-ui || { echo "::error::Falta kiosk-ui/"; exit 1; }
-          test -d kiosk-kit || { echo "::error::Falta kiosk-kit/"; exit 1; }
-          test -f Cargo.lock || { echo "::error::Falta Cargo.lock"; exit 1; }
-          test -f LICENSE || { echo "::error::Falta LICENSE"; exit 1; }
-          test -f kiosk-ui/Cargo.toml || { echo "::error::Falta kiosk-ui/Cargo.toml"; exit 1; }
-          test -f kiosk-kit/Cargo.toml || { echo "::error::Falta kiosk-kit/Cargo.toml"; exit 1; }
+          test -d kiosk-ui || { echo '::error::Falta kiosk-ui/'; exit 1; }
+          test -d kiosk-kit || { echo '::error::Falta kiosk-kit/'; exit 1; }
+          test -f Cargo.lock || { echo '::error::Falta Cargo.lock'; exit 1; }
+          test -f LICENSE || { echo '::error::Falta LICENSE'; exit 1; }
+          test -f kiosk-ui/Cargo.toml || { echo '::error::Falta kiosk-ui/Cargo.toml'; exit 1; }
+          test -f kiosk-kit/Cargo.toml || { echo '::error::Falta kiosk-kit/Cargo.toml'; exit 1; }
 
       - name: Comprobar compilación de la UI
-        run: cargo check --locked --workspace
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          trap 'rc=$?; printf "step=cargo-check exit=%s line=%s command=%s\\n" "$rc" "$LINENO" "$BASH_COMMAND" >> diagnostics/failure.txt; echo "::error title=Falló cargo check::Código $rc, línea $LINENO"' ERR
+          cargo check --locked --workspace 2>&1 | tee diagnostics/cargo-check.log
 
       - name: Ejecutar pruebas de forma secuencial
         shell: bash
         run: |
-          set -euo pipefail
-          # Los tests headless comparten variables de entorno del proceso
-          # (KIOSKD_SOCK, KIOSK_DATA y KIOSK_BACKLIGHT). Serializarlos evita
-          # que una prueba cambie la configuración de otra mientras corre.
-          cargo test --locked --workspace -- --test-threads=1
+          set -Eeuo pipefail
+          trap 'rc=$?; printf "step=cargo-test exit=%s line=%s command=%s\\n" "$rc" "$LINENO" "$BASH_COMMAND" >> diagnostics/failure.txt; echo "::error title=Falló cargo test::Código $rc, línea $LINENO"' ERR
+          cargo test --locked --workspace -- --test-threads=1 2>&1 | tee diagnostics/cargo-test.log
 
-      - name: Preparar Parlante-UI-Work sin modificar el código fuente
+      - name: Preparar paquete sin modificar el código fuente
         shell: bash
         run: |
           set -Eeuo pipefail
-          trap 'rc=$?; printf "exit=%s line=%s command=%s\\n" "$rc" "$LINENO" "$BASH_COMMAND" >> diagnostics/failure.txt; echo "::error title=Falló empaquetado::Código de salida $rc, línea $LINENO"' ERR
+          trap 'rc=$?; printf "step=package exit=%s line=%s command=%s\\n" "$rc" "$LINENO" "$BASH_COMMAND" >> diagnostics/failure.txt; echo "::error title=Falló empaquetado::Código $rc, línea $LINENO"' ERR
           exec > >(tee -a diagnostics/package.log) 2>&1
           mkdir -p dist/Parlante-UI-Work
-          cp -a kiosk-ui kiosk-kit dist/Parlante-UI-Work/
-          cp -a deploy dist/Parlante-UI-Work/
-          cp Cargo.lock LICENSE dist/Parlante-UI-Work/
-
+          cp -a kiosk-ui kiosk-kit deploy dist/Parlante-UI-Work/
+          cp Cargo.lock LICENSE INTEGRACION-PARLANTEOS.md dist/Parlante-UI-Work/
           cat > dist/Parlante-UI-Work/Cargo.toml <<'EOF'
           [workspace]
           members = ["kiosk-ui", "kiosk-kit"]
@@ -91,69 +96,38 @@ jobs:
           strip = true
           panic = "abort"
           EOF
-
-          cat > dist/Parlante-UI-Work/INTEGRACION-PARLANTEOS.md <<'EOF'
-          # Parlante-UI-Work — Requisitos de integración y aceptación
-
-          Este paquete conserva la UI de PiKiosk como base de trabajo local.
-          El workflow comprueba y empaqueta el código; no implementa por sí solo
-          las funciones descritas aquí ni instala o despliega nada en la Pi.
-
-          ## 1. Integración de funciones
-
-          ### Bluetooth
-          - Controles en Configuración para activar o desactivar el servicio
-            Bluetooth integrado de Raspberry Pi mediante BlueZ.
-          - Mostrar el estado real del servicio/controlador.
-          - Usar A2DP para recibir audio Bluetooth.
-          - No incorporar ESP32 a la arquitectura de ParlanteOS.
-
-          ### Audio
-          - Añadir un apartado principal llamado "Audio".
-          - Dentro, "Local" con las fuentes USB y DVD.
-          - Dentro, "Streaming" con YouTube y Spotify.
-          - No afirmar que una fuente funciona hasta integrar y probar su backend.
-
-          ### Coding
-          - Añadir un apartado "Coding" con herramientas para configurar GPIO.
-          - Arduino Mega controla motores, ventiladores y las cuatro zonas ARGB.
-          - No trasladar esas funciones al ESP32 ni asumir que la Pi las controla.
-
-          ## 2. Ejecución automática
-          - Preparar el inicio automático de la UI al arrancar ParlanteOS.
-          - Validar el arranque y la recuperación si la UI se cierra.
-          - No instalar ni habilitar servicios en la Raspberry Pi desde este workflow.
-
-          ## 3. Corrección de errores
-          - Corregir errores de compilación y fallos reproducibles de la UI.
-          - Ejecutar cargo check y cargo test cuando existan pruebas.
-          - Realizar pruebas manuales de navegación, pantalla táctil y hardware.
-          - Una compilación correcta no equivale a una UI libre de bugs.
-
-          ## 4. Startup elegante
-          - Pantalla de inicio coherente con ParlanteOS y AURION.
-          - Evitar pantallas de consola innecesarias durante el arranque.
-          - Verificar transición limpia desde startup hasta la UI.
-
-          ## Criterio de aceptación
-          Marcar un requisito como implementado solo después de revisar el código
-          correspondiente y probarlo. cargo check/cargo test no certifican por sí
-          solos BlueZ, USB, DVD, YouTube, Spotify, GPIO, autoarranque ni hardware.
-
-          ## Límites
-          Este workflow exporta código fuente y ejecuta validaciones Rust. No
-          implementa automáticamente las funciones, no configura la Raspberry Pi
-          y no modifica el sistema operativo instalado.
-          EOF
-
           SHORT_SHA="${GITHUB_SHA::7}"
           cd dist
           zip -qr "Parlante-UI-Work-${SHORT_SHA}.zip" Parlante-UI-Work
 
-      - name: Publicar paquete descargable
+      - name: Publicar paquete y diagnósticos
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: Parlante-UI-Work-${{ github.sha }}
-          path: dist/Parlante-UI-Work-*.zip
-          if-no-files-found: error
+          path: |
+            dist/Parlante-UI-Work-*.zip
+            diagnostics/**
+          if-no-files-found: warn
           retention-days: 30
+
+      - name: Resumen del resultado
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '## Diagnóstico Parlante-UI-Work'
+            echo "- Commit: \`$GITHUB_SHA\`"
+            echo "- Rama: \`$GITHUB_REF_NAME\`"
+            if [[ -s diagnostics/failure.txt ]]; then
+              echo '- Resultado: **FALLO**'
+              echo '```text'
+              cat diagnostics/failure.txt
+              echo '```'
+            elif [[ '${{ job.status }}' == 'success' ]]; then
+              echo '- Resultado: **CORRECTO**'
+            else
+              echo '- Resultado: **FALLO** (revisar el paso marcado en rojo y sus logs)'
+            fi
+            echo '- Logs completos y contexto adjuntos como artifact.'
+          } >> "$GITHUB_STEP_SUMMARY"
