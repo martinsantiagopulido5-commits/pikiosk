@@ -100,9 +100,9 @@ mod tests {
         click(&mut off, &mut app, &mut t, ocean, ocean);
         assert_eq!(app.settings.theme, kiosk_kit::glass::Theme::Ocean);
 
-        // swipe right goes back to Apps
+        // swipe right goes back one page, from Settings to Coding
         click(&mut off, &mut app, &mut t, pos2(640.0, 600.0), pos2(900.0, 600.0));
-        assert_eq!(app.page, crate::app::APPS_PAGE, "swipe right should go to the previous page");
+        assert_eq!(app.page, crate::app::CODING_PAGE, "swipe right should go to the previous page");
 
         // the frame actually contains glass: tab bar centre differs from a flat colour
         let img = off.read();
