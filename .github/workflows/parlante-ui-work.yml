@@ -20,8 +20,6 @@ jobs:
   validate-and-export:
     name: Validar y empaquetar Parlante-UI-Work
     runs-on: ubuntu-latest
-    # GitHub-hosted runners permiten hasta 360 minutos por job.
-    # Para un límite real de 8 horas se necesitaría un runner propio.
     timeout-minutes: 360
 
     steps:
@@ -57,6 +55,9 @@ jobs:
       - name: Comprobar compilación de la UI
         run: cargo check --locked --workspace
 
+      - name: Ejecutar pruebas disponibles
+        run: cargo test --locked --workspace
+
       - name: Preparar Parlante-UI-Work sin modificar el código fuente
         shell: bash
         run: |
@@ -83,35 +84,63 @@ jobs:
           EOF
 
           cat > dist/Parlante-UI-Work/INTEGRACION-PARLANTEOS.md <<'EOF'
-          # Plan de integración de Parlante-UI-Work
+          # Parlante-UI-Work — Requisitos de integración y aceptación
 
-          Este paquete conserva la UI de PiKiosk como base de trabajo local en PC.
-          Este workflow valida y empaqueta el código; no implementa funciones,
-          no despliega cambios en la Raspberry Pi y no modifica el código fuente.
+          Este paquete conserva la UI de PiKiosk como base de trabajo local.
+          El workflow comprueba y empaqueta el código; no implementa por sí solo
+          las funciones descritas aquí ni instala o despliega nada en la Pi.
 
-          ## Apartados funcionales acordados
+          ## 1. Integración de funciones (tareas 1–4 fusionadas)
 
-          1. Bluetooth: entrada de audio A2DP usando el Bluetooth integrado de la
-             Raspberry Pi. El ESP32 no forma parte de ParlanteOS.
-          2. USB: apartado independiente para explorar y reproducir archivos
-             desde memorias USB.
-          3. Streaming: apartado propio para fuentes de audio y vídeo.
-          4. GPIO: integración con Arduino Mega para motores, ventiladores y
-             las cuatro zonas ARGB, respetando la arquitectura definida.
-          5. Audio: reproducción y controles de audio, con salida de la
-             Raspberry Pi hacia el amplificador ZK-MT21.
+          ### Bluetooth
+          - Añadir controles en Configuración para activar o desactivar el
+            servicio Bluetooth integrado de Raspberry Pi mediante BlueZ.
+          - Mostrar el estado real del servicio/controlador.
+          - Usar A2DP para recibir audio Bluetooth.
+          - No incorporar ESP32 a la arquitectura de ParlanteOS.
 
-          ## Fuera del alcance actual
+          ### Audio
+          - Añadir un botón/apartado principal llamado "Audio".
+          - Dentro, crear "Local" con las fuentes USB y DVD.
+          - Dentro, crear "Streaming" con YouTube y Spotify.
+          - No afirmar que una fuente funciona hasta integrar y probar su
+            backend correspondiente.
 
-          - Panel de monitorización del sistema.
-          - Apartado general de configuración.
-          - Instalación o despliegue automático en la Raspberry Pi.
-          - Implementación automática de hardware o servicios no definidos.
+          ### Coding
+          - Añadir un apartado "Coding" con programas/herramientas para
+            configurar y trabajar con GPIO.
+          - Respetar la arquitectura: Arduino Mega controla motores,
+            ventiladores y las cuatro zonas ARGB. No trasladar esas funciones
+            al ESP32 ni asumir que la Pi controla directamente esos elementos.
 
-          ## Validación
+          ## 2. Ejecución automática
+          - Preparar el inicio automático de la UI al arrancar ParlanteOS.
+          - Validar el arranque y la recuperación si la UI se cierra.
+          - No instalar ni habilitar servicios en la Raspberry Pi desde este
+            workflow de exportación.
 
-          GitHub Actions comprueba la estructura y ejecuta cargo check.
-          La prueba en hardware real sigue siendo manual.
+          ## 3. Corrección de errores
+          - Corregir errores de compilación y fallos reproducibles de la UI.
+          - Ejecutar cargo check y cargo test cuando existan pruebas.
+          - Realizar pruebas manuales de navegación, pantalla táctil y hardware.
+          - Una compilación correcta no equivale a una UI libre de bugs.
+
+          ## 4. Startup elegante
+          - Diseñar una pantalla de inicio coherente con la identidad de
+            ParlanteOS y AURION.
+          - Evitar pantallas de consola innecesarias durante el arranque.
+          - Verificar transición limpia desde startup hasta la UI.
+
+          ## Criterio de aceptación
+          Cada requisito debe marcarse como implementado solo después de revisar
+          el código correspondiente y probarlo. cargo check/cargo test validan
+          el código ejecutable, pero no certifican BlueZ, USB, DVD, YouTube,
+          Spotify, GPIO, autoarranque ni el comportamiento en hardware real.
+
+          ## Límites del workflow
+          Este workflow exporta el código fuente y ejecuta validaciones Rust.
+          No añade automáticamente estas funciones, no configura la Raspberry
+          Pi y no modifica el sistema operativo instalado.
           EOF
 
           SHORT_SHA="${GITHUB_SHA::7}"
