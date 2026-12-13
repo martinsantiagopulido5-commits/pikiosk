@@ -1,0 +1,88 @@
+name: Exportar UI de PiKiosk para ParlanteOS
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'LICENSE'
+      - 'kiosk-ui/**'
+      - 'kiosk-kit/**'
+      - '.github/workflows/export-ui.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export-ui:
+    name: Empaquetar solo la UI
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Preparar el paquete independiente
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          test -d kiosk-ui || { echo "::error::No se encontró kiosk-ui/"; exit 1; }
+          test -d kiosk-kit || { echo "::error::No se encontró kiosk-kit/"; exit 1; }
+          test -f LICENSE || { echo "::error::No se encontró LICENSE"; exit 1; }
+          test -f Cargo.lock || { echo "::error::No se encontró Cargo.lock"; exit 1; }
+
+          mkdir -p dist/pikiosk-ui
+          cp -a kiosk-ui kiosk-kit dist/pikiosk-ui/
+          cp Cargo.lock LICENSE dist/pikiosk-ui/
+
+          # El workspace exportado solo conoce los dos componentes de la UI.
+          # No incluye kioskd, kpkg ni miembros del sistema operativo.
+          cat > dist/pikiosk-ui/Cargo.toml <<'EOF'
+          [workspace]
+          members = ["kiosk-ui", "kiosk-kit"]
+          resolver = "3"
+
+          [workspace.package]
+          version = "0.4.0"
+          edition = "2024"
+          license = "MIT"
+          rust-version = "1.88"
+
+          [profile.release]
+          lto = "thin"
+          strip = true
+          panic = "abort"
+          EOF
+
+          cat > dist/pikiosk-ui/README-ParlanteOS.md <<EOF
+          # PiKiosk UI exportada para ParlanteOS
+
+          Este paquete contiene exclusivamente:
+          - `kiosk-ui/`
+          - `kiosk-kit/`
+
+          Se incluye un workspace Cargo reducido para esos dos componentes.
+          No se incluyen `kioskd/`, `kpkg/`, Buildroot, configuraciones de placa,
+          scripts de imagen ni otros componentes del sistema operativo.
+
+          Repositorio de origen: https://github.com/${GITHUB_REPOSITORY}
+          Rama: ${GITHUB_REF_NAME}
+          Commit: ${GITHUB_SHA}
+          EOF
+
+          SHORT_SHA="${GITHUB_SHA::7}"
+          mkdir -p dist
+          cd dist
+          zip -qr "ParlanteOS-PiKiosk-UI-${SHORT_SHA}.zip" pikiosk-ui
+
+      - name: Publicar ZIP descargable
+        uses: actions/upload-artifact@v4
+        with:
+          name: ParlanteOS-PiKiosk-UI-${{ github.sha }}
+          path: dist/ParlanteOS-PiKiosk-UI-*.zip
+          if-no-files-found: error
+          retention-days: 30
